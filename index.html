@@ -436,33 +436,6 @@ tr.r-hostsub td:last-child{color:#7FE0A8;font-weight:700;font-size:13.5px}
 
 <div id="authLoading" class="show"><div class="spinner"></div></div>
 
-<!-- DIAGNOSTIC PANEL (temporary build only) -->
-<div id="dbgPanel" style="position:fixed;bottom:0;right:0;width:min(560px,100vw);height:42vh;background:#0b0b0b;color:#c9f;font:11px/1.45 ui-monospace,monospace;z-index:99999;border-top:2px solid #B8842F;border-left:2px solid #B8842F;display:flex;flex-direction:column">
-  <div style="display:flex;gap:6px;padding:5px 8px;background:#1a1a1a;align-items:center;flex-shrink:0">
-    <b style="color:#B8842F">DIAGNOSTICS</b>
-    <button onclick="dbgCopy()" style="margin-left:auto;font:11px monospace;padding:3px 9px;cursor:pointer">Copy all</button>
-    <button onclick="document.getElementById('dbgLog').innerHTML=''" style="font:11px monospace;padding:3px 9px;cursor:pointer">Clear</button>
-    <button onclick="document.getElementById('dbgPanel').style.display='none'" style="font:11px monospace;padding:3px 9px;cursor:pointer">Hide</button>
-  </div>
-  <div id="dbgLog" style="overflow:auto;padding:6px 8px;white-space:pre-wrap;word-break:break-word;flex:1"></div>
-</div>
-<script>
-function dlog(tag, msg){
-  const el = document.getElementById("dbgLog");
-  const t = new Date().toISOString().substr(11,12);
-  const line = t + "  [" + tag + "] " + msg;
-  if (el) { el.innerHTML += line + "\n"; el.scrollTop = el.scrollHeight; }
-  console.log(line);
-}
-function dbgCopy(){
-  const txt = document.getElementById("dbgLog").innerText;
-  navigator.clipboard.writeText(txt).then(()=>alert("Diagnostics copied — paste them into the chat."),
-    ()=>{ const t=document.createElement("textarea"); t.value=txt; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); alert("Diagnostics copied."); });
-}
-window.addEventListener("error", e => dlog("JS-ERROR", (e.message||"") + " @ " + (e.filename||"") + ":" + (e.lineno||"")));
-window.addEventListener("unhandledrejection", e => dlog("PROMISE-REJECT", String(e.reason && (e.reason.message||e.reason))));
-</script>
-
 <!-- Shown when the server can't be reached (e.g. previewing the file directly without the backend running) -->
 <div id="bootError">
   <div class="auth-card">
@@ -531,6 +504,7 @@ window.addEventListener("unhandledrejection", e => dlog("PROMISE-REJECT", String
       <div class="event-info" id="eventInfo"></div>
     </div>
     <div class="topbar-right">
+      <button class="btn" onclick="openSheetPicker()" title="Switch between running banquets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 21h10M12 17v4"/></svg>Sheets</button>
       <button class="btn" onclick="openLoadModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>Open saved</button>
       <button class="btn" onclick="exportJSON()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Export</button>
       <label class="btn" style="cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Import<input type="file" accept=".json" style="display:none" onchange="importJSON(event)"></label>
@@ -561,6 +535,10 @@ window.addEventListener("unhandledrejection", e => dlog("PROMISE-REJECT", String
       <button class="btn" onclick="openSaveModal();closeMobileMenu()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
         Save work
+      </button>
+      <button class="btn" onclick="openSheetPicker();closeMobileMenu()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 21h10M12 17v4"/></svg>
+        Switch sheet
       </button>
       <button class="btn" onclick="openLoadModal();closeMobileMenu()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
@@ -615,6 +593,19 @@ window.addEventListener("unhandledrejection", e => dlog("PROMISE-REJECT", String
     <p>Select a session to load. Current data will be replaced.</p>
     <div class="saves-list" id="savesList"></div>
     <div class="modal-btns" style="margin-top:12px"><button class="btn" onclick="closeLoadModal()">Close</button></div>
+  </div>
+</div>
+
+<!-- SHEET PICKER -->
+<div class="modal-overlay" id="sheetModal">
+  <div class="modal">
+    <h3>Which banquet?</h3>
+    <p>More than one sheet is running. Pick the one you're working on — you can switch any time.</p>
+    <div class="saves-list" id="sheetList"></div>
+    <div class="modal-btns" style="margin-top:12px">
+      <button class="btn" onclick="document.getElementById('sheetModal').classList.remove('open');backToSetup()">Start a new one</button>
+      <button class="btn" onclick="document.getElementById('sheetModal').classList.remove('open')">Close</button>
+    </div>
   </div>
 </div>
 
@@ -688,6 +679,16 @@ const TAX_RATE = 0.14;       // Nova Scotia HST 14% — applied to subtotal only
 const GRATUITY_RATE = 0.18;  // 18% auto-grat service charge — host portion only
 let activeId = "";
 
+// ─── MULTI-SHEET ──────────────────────────────────────────────────────────────
+// Several banquets can now run at once (e.g. ballroom + patio on the same night).
+// Each is its own document in `banquet_live`; this holds the one THIS device is
+// currently working on. The legacy single sheet had the fixed id "current", which
+// still works untouched — it simply appears as one more active sheet.
+let CURRENT_SHEET_ID = null;
+function newSheetId(){
+  return "sheet_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,7);
+}
+
 // ─── FIREBASE CONFIG ──────────────────────────────────────────────────────────
 // Paste your project's config here (Firebase console → Project settings → your web app).
 const FIREBASE_CONFIG = {
@@ -703,6 +704,38 @@ const STAFF_EMAIL_DOMAIN = "bqtstaff.local"; // usernames become username@bqtsta
 firebase.initializeApp(FIREBASE_CONFIG);
 const auth = firebase.auth();
 const dbfs = firebase.firestore();
+
+// ─── OFFLINE PERSISTENCE ──────────────────────────────────────────────────────
+// Caches data and QUEUES WRITES TO DISK. If the banquet room's WiFi drops, entries
+// keep working and sync automatically when the connection returns — and, critically,
+// they survive a page refresh or the tab being closed. Must be enabled before any
+// other Firestore call, which is why it sits immediately after firestore() above.
+let OFFLINE_READY = false;
+dbfs.enablePersistence({ synchronizeTabs: true })
+  .then(() => { OFFLINE_READY = true; })
+  .catch(err => {
+    // failed-precondition: another tab has it open without multi-tab support
+    // unimplemented: browser doesn't support it (e.g. some private-browsing modes)
+    console.warn("Offline persistence unavailable:", err && err.code);
+  });
+
+// Show a clear banner whenever we're working offline, so nobody assumes their
+// entries reached the other devices when they haven't yet.
+window.addEventListener("offline", () => setNetBanner(true));
+window.addEventListener("online",  () => setNetBanner(false));
+function setNetBanner(isOffline){
+  let b = document.getElementById("netBanner");
+  if (!b) {
+    b = document.createElement("div");
+    b.id = "netBanner";
+    b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9998;background:#8A6A10;color:#fff;"
+      + "font:600 12px/1.4 'Instrument Sans',system-ui,sans-serif;padding:7px 14px;text-align:center;display:none";
+    document.body.appendChild(b);
+  }
+  b.textContent = "Offline — your entries are being saved and will sync automatically when the connection returns.";
+  b.style.display = isOffline ? "block" : "none";
+}
+if (typeof navigator !== "undefined" && navigator.onLine === false) setTimeout(()=>setNetBanner(true), 0);
 
 function usernameToEmail(u){ return u.trim().toLowerCase().replace(/[^a-z0-9._-]/g,"") + "@" + STAFF_EMAIL_DOMAIN; }
 function normalizeUsername(u){ return u.trim().toLowerCase().replace(/[^a-z0-9._-]/g,""); }
@@ -811,7 +844,6 @@ async function getUserDocWithRetry(uid, tries=6, delayMs=350){
 }
 
 auth.onAuthStateChanged(async (user) => {
-  dlog("authState", "fired; user=" + (user ? user.uid : "null"));
   document.getElementById("authLoading").classList.add("show");
   hideAllAuth();
   document.getElementById("authLoading").classList.add("show");
@@ -835,13 +867,120 @@ auth.onAuthStateChanged(async (user) => {
       return;
     }
     ME = { uid: user.uid, username: uSnap.data().username, role: uSnap.data().role };
-    startLiveSync(); // keeps the loading spinner up until the first snapshot resolves — see inside
+    // Works out which banquet this device should open (or shows setup / a picker).
+    chooseActiveSheet();
   } catch(e) {
     document.getElementById("authLoading").classList.remove("show");
     console.error(e);
     showBootError();
   }
 });
+
+// ─── SHEET SELECTION ──────────────────────────────────────────────────────────
+// Decides what this device should show after login:
+//   0 active sheets -> setup screen (start the night's first sheet)
+//   1 active sheet  -> open it automatically (identical to the old single-sheet feel)
+//   2+ active       -> let the user pick which banquet they're working
+async function chooseActiveSheet(preferId){
+  try {
+    const snap = await dbfs.collection("banquet_live").where("active","==",true).get();
+    const sheets = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+
+    if (sheets.length === 0) {
+      CURRENT_SHEET_ID = null;
+      stopLiveSync();
+      document.getElementById("appScreen").style.display = "none";
+      document.getElementById("setupScreen").style.display = "flex";
+      buildSetup();
+      document.getElementById("authLoading").classList.remove("show");
+      // Nothing running yet — keep watching, so if a colleague starts a banquet on
+      // another device this one joins it automatically instead of sitting on setup.
+      watchForNewSheets();
+      return;
+    }
+    stopWatchForNewSheets();
+    // Honour an explicit choice, otherwise remember the last sheet used on this device
+    let pick = preferId && sheets.find(s=>s.id===preferId) ? preferId : null;
+    if (!pick) {
+      let last = null;
+      try { last = localStorage.getItem("banquet_last_sheet"); } catch(e){}
+      if (last && sheets.find(s=>s.id===last)) pick = last;
+    }
+    if (!pick && sheets.length === 1) pick = sheets[0].id;
+
+    if (!pick) { showSheetPicker(sheets); return; }
+
+    CURRENT_SHEET_ID = pick;
+    try { localStorage.setItem("banquet_last_sheet", pick); } catch(e){}
+    startLiveSync();
+  } catch(e) {
+    console.error(e);
+    document.getElementById("authLoading").classList.remove("show");
+    showBootError();
+  }
+}
+
+// While this device has no sheet open, listen for one being started anywhere else.
+// This preserves the behaviour staff expect: a tablet left on the setup screen picks
+// up the night's banquet the moment someone starts it, without anyone refreshing.
+let _sheetsWatchUnsub = null;
+function watchForNewSheets(){
+  if (_sheetsWatchUnsub) return;
+  _sheetsWatchUnsub = dbfs.collection("banquet_live").where("active","==",true)
+    .onSnapshot(snap => {
+      if (CURRENT_SHEET_ID) return;          // already working on one
+      if (!snap || snap.empty) return;
+      const sheets = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      stopWatchForNewSheets();
+      if (sheets.length === 1) pickSheet(sheets[0].id);
+      else showSheetPicker(sheets);
+    }, err => { console.warn("sheet watch:", err && err.code); });
+}
+function stopWatchForNewSheets(){
+  if (_sheetsWatchUnsub) { _sheetsWatchUnsub(); _sheetsWatchUnsub = null; }
+}
+
+function showSheetPicker(sheets){
+  document.getElementById("authLoading").classList.remove("show");
+  const list = document.getElementById("sheetList");
+  if (!list) return;
+  list.innerHTML = sheets.map(s => {
+    const label = escHtml(s.group || "Untitled banquet");
+    const meta  = [s.date, s.room, s.bar].filter(Boolean).map(escHtml).join(" · ");
+    const bt    = s.barType==="cash" ? "CASH BAR" : s.barType==="both" ? "HOST + CASH" : "HOST BAR";
+    const btc   = s.barType==="cash" ? "cash" : s.barType==="both" ? "both" : "host";
+    return `<div class="save-item">
+      <div>
+        <div class="si-name">${label} <span class="bar-badge ${btc}">${bt}</span></div>
+        <div class="si-date">${meta || "no details"}</div>
+      </div>
+      <div class="si-btns">
+        <button class="btn btn-brass" onclick="pickSheet('${s.id}')">Open</button>
+      </div>
+    </div>`;
+  }).join("");
+  document.getElementById("sheetModal").classList.add("open");
+}
+
+function pickSheet(id){
+  document.getElementById("sheetModal").classList.remove("open");
+  stopWatchForNewSheets();
+  CURRENT_SHEET_ID = id;
+  try { localStorage.setItem("banquet_last_sheet", id); } catch(e){}
+  _userPage = null;          // different banquet — start at its first section
+  _lastActiveItemsSig = null;
+  startLiveSync();
+}
+
+// Manually re-open the picker (topbar "Sheets" button)
+async function openSheetPicker(){
+  try {
+    const snap = await dbfs.collection("banquet_live").where("active","==",true).get();
+    const sheets = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    if (!sheets.length) { showToast("No sheets are currently running"); return; }
+    showSheetPicker(sheets);
+  } catch(e){ showToast("Could not load sheets — check connection"); }
+}
 
 function hydrateFromLive(state) {
   EVT = { date: state.date||"", group: state.group||"", bar: state.bar||"", room: state.room||"" };
@@ -879,37 +1018,25 @@ let _lastActiveItemsSig = null;
 // resetting to the first section, so an incoming update can never relocate someone.
 let _userPage = null;
 function startLiveSync(){
-  dlog("startLiveSync", "listener (re)attached — signature tracking reset");
   stopLiveSync();
   _appliedRemoteOnce = false;
   _lastActiveItemsSig = null;
-  _liveUnsub = dbfs.collection("banquet_live").doc("current").onSnapshot(snap => {
+  _liveUnsub = liveDoc().onSnapshot(snap => {
     // IMPORTANT: we never skip processing a snapshot based on "is this my own pending write" —
     // a shared document can carry a genuine change from ANOTHER device bundled together with
     // our own still-in-flight write, and discarding it would silently drop real cross-device
     // updates. Every snapshot is always applied; scroll-position disruption is solved
     // separately, below, by preserving and restoring scroll position around the re-render.
     const state = snap.exists ? snap.data() : { active:false };
-    try {
-      const md = snap.metadata || {};
-      dlog("snapshot", "exists=" + snap.exists
-        + " active=" + state.active
-        + " fromCache=" + md.fromCache
-        + " pendingWrites=" + md.hasPendingWrites
-        + " itemKeys=[" + Object.keys(state.activeItems||{}).join(",") + "]"
-        + " updatedBy=" + state.updatedBy);
-    } catch(e){ dlog("snapshot-logerr", String(e)); }
     if (!state.active) {
-      // No live sheet — show setup (only act if we're not already there, avoids flicker)
-      if (document.getElementById("appScreen").style.display === "block") {
-        document.getElementById("appScreen").style.display = "none";
-      }
-      document.getElementById("setupScreen").style.display = "flex";
-      dlog("NOT-ACTIVE", "snapshot says no live sheet -> showing SETUP screen");
-      buildSetup();
+      // This sheet was ended (here or on another device). Fall back to whatever else is
+      // running — or the setup screen if this was the last one.
       _lastActiveItemsSig = null;
-      _userPage = null; // new sheet should start at its first section, not a stale one
-      document.getElementById("authLoading").classList.remove("show");
+      _userPage = null;
+      stopLiveSync();
+      CURRENT_SHEET_ID = null;
+      try { localStorage.removeItem("banquet_last_sheet"); } catch(e){}
+      chooseActiveSheet();
       return;
     }
     // We ALWAYS apply incoming state — never discard an update just because an input is
@@ -931,10 +1058,6 @@ function startLiveSync(){
     // showing" state and leaving the screen blank until the user manually navigated.
     const sig = activeItemsSignature(state.activeItems);
     const structureChanged = sig !== _lastActiveItemsSig;
-    dlog("structure", "changed=" + structureChanged
-      + "\n    oldSig=" + _lastActiveItemsSig
-      + "\n    newSig=" + sig
-      + "\n    activeId=" + activeId + " userPage=" + _userPage);
     _lastActiveItemsSig = sig;
 
     document.getElementById("setupScreen").style.display = "none";
@@ -966,6 +1089,7 @@ function startLiveSync(){
 }
 function stopLiveSync(){
   if (_liveUnsub) { _liveUnsub(); _liveUnsub = null; }
+  stopWatchForNewSheets();
   if (_activityUnsub) { _activityUnsub(); _activityUnsub = null; }
 }
 
@@ -1048,12 +1172,21 @@ async function startSheet() {
     activeItems[sid].forEach(it => { data[sid][it] = { o:"", a:"", e:"" }; });
   });
   try {
-    await dbfs.collection("banquet_live").doc("current").set({
+    // Multiple banquets can run at once, so starting a sheet no longer replaces anything —
+    // it creates a NEW one alongside any already in progress. This removes the old
+    // data-loss risk entirely rather than just warning about it.
+    const sheetId = newSheetId();
+    await dbfs.collection("banquet_live").doc(sheetId).set({
       active: true, ...evt, barType, activeItems, data,
       ticketTotal: 0, ticketNotes: "",
       cashRecon: { cash:0, visa:0, mastercard:0, amex:0, debit:0, roomCharge:0 },
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: ME.username
     });
+    CURRENT_SHEET_ID = sheetId;
+    try { localStorage.setItem("banquet_last_sheet", sheetId); } catch(e){}
+    _userPage = null; _lastActiveItemsSig = null;
+    startLiveSync();
     await logActivity(`Started new sheet — ${evt.group || "unnamed group"} (${evt.date || "no date"}), ${barType} bar`);
   } catch(e) { showToast("Could not start sheet — check connection"); return; }
   // The onSnapshot listener in startLiveSync() will pick this up and render the app screen.
@@ -1078,12 +1211,41 @@ async function backToSetup() {
 }
 
 async function endSheetEverywhere() {
-  if (!confirm("End this sheet for ALL devices?\n\nThis clears the live sheet everywhere (staff on other tablets will be sent back to setup). Saved sessions are not affected.\n\nContinue?")) return;
+  if (!confirm("End THIS sheet for all devices?\n\nOnly this banquet is ended — any other sheets running stay untouched.\n\nA dated archive copy is saved automatically first, so nothing is lost.\n\nContinue?")) return;
+
+  // ── Auto-archive BEFORE clearing, so ending a sheet can never destroy a night's work.
+  // Uses a timestamped name so it never collides with (or overwrites) a manual save.
+  let archiveName = null;
   try {
-    await dbfs.collection("banquet_live").doc("current").update({ active: false });
-    await logActivity("Returned to setup screen — ended sheet for all devices");
-  } catch(e){}
-  showToast("Sheet ended for all devices");
+    const now = new Date();
+    const stamp = now.getFullYear() + "-"
+      + String(now.getMonth()+1).padStart(2,"0") + "-"
+      + String(now.getDate()).padStart(2,"0") + " "
+      + String(now.getHours()).padStart(2,"0") + ":"
+      + String(now.getMinutes()).padStart(2,"0");
+    const label = (EVT.group || "Untitled banquet").trim();
+    archiveName = `[auto] ${label} — ${stamp}`;
+    await dbfs.collection("banquet_saves").doc(archiveName).set({
+      ...getSnapshot(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdBy: ME.username,
+      autoArchived: true
+    });
+    await logActivity(`Auto-archived sheet as "${archiveName}" before ending`);
+  } catch(e) {
+    // If the archive fails, do NOT wipe the live sheet — that's the whole point of it.
+    showToast("Could not archive — sheet NOT ended. Check connection and try again.");
+    return;
+  }
+
+  try {
+    await liveDoc().update({ active: false });
+    await logActivity("Ended sheet for all devices");
+  } catch(e){
+    showToast("Archive saved, but ending failed — check connection");
+    return;
+  }
+  showToast("Archived as \"" + archiveName + "\" and ended");
   // The onSnapshot listener will flip everyone to the setup screen automatically.
 }
 
@@ -1137,7 +1299,6 @@ function buildSidebar() {
 
 // ─── PAGES ────────────────────────────────────────────────────────────────────
 function buildPages() {
-  dlog("buildPages", "rebuilding all page DOM");
   const main = document.getElementById("mainContent");
   if (!main) return;
   main.innerHTML = "";
@@ -1201,8 +1362,8 @@ function buildPages() {
       </div>
       <div class="variance-box zero" id="varianceBox">
         <div>
-          <div class="vb-label">Variance (collected vs expected)</div>
-          <div style="font-size:11px;color:var(--ink3);margin-top:2px">Total collected minus (consumption + 14% HST). Tips go to bartender.</div>
+          <div class="vb-label" id="vbLabel">Variance (collected vs expected)</div>
+          <div id="vbHint" style="font-size:11px;color:var(--ink3);margin-top:2px">Total collected minus (consumption + 14% HST). Tips go to bartender.</div>
         </div>
         <div class="vb-val" id="varianceVal">$0.00</div>
       </div>
@@ -1311,10 +1472,6 @@ function buildPages() {
 }
 
 function goPage(id) {
-  try {
-    const st = (new Error().stack||"").split("\n").slice(2,5).map(s=>s.trim()).join(" <- ");
-    dlog("goPage", "-> " + id + "   (from: " + st + ")");
-  } catch(e){}
   activeId = id;
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("show"));
   const pg = document.getElementById("page-"+id); if(pg) pg.classList.add("show");
@@ -1362,6 +1519,44 @@ function netOz(item,w){ const v=parseFloat(w); if(isNaN(v)||v===0)return 0; retu
 function wineGlasses(item,b){ return (parseFloat(b)||0)*((WML[item]||750)/150); } // 150ml per 5oz glass
 function itemPrice(sec,item){ return (sec.itemPrices && sec.itemPrices[item]) ? sec.itemPrices[item] : sec.price; }
 function fmt$(v){ return "$"+v.toFixed(2); }
+// Signed money for variances: "+$16.56" / "-$20.00" (ASCII minus so the PDF font can print it)
+function fmtSigned$(v, minus){ return (v < -0.004 ? (minus||"−") + "$" : "+$") + Math.abs(v).toFixed(2); }
+// Round to cents the way a POS does (each printed line is rounded, total = sum of printed lines)
+function r2(v){ return Math.round(+(v*100).toFixed(6)) / 100; }
+// Round UP to a whole unit, ignoring floating-point noise.
+// (e.g. 32.2 − 25.6 − (31.2 − 25.6) is 1.0000000000000018 in JS; a plain Math.ceil billed that as 2 oz)
+function ceilUnits(v){ return Math.ceil(Math.round(v*1000)/1000); }
+// Which count is missing on a row that has been started? "" | "ending" | "opening"
+function missingCount(d){
+  if (!d) return "";
+  const has = k => d[k] !== "" && d[k] !== undefined && d[k] !== null;
+  if ((has("o") || has("a")) && !has("e")) return "ending";
+  if (has("e") && !has("o") && !has("a"))  return "opening";
+  return "";
+}
+function missingBadge(d){
+  const m = missingCount(d);
+  return m ? `<span class="warn-badge">⚠ needs ${m} count</span>` : "";
+}
+
+// ─── BILL MATHS — one place, used by the plaque, receipt, summary table and PDF ──
+// Host+Cash: guests at the cash bar paid consumption + 14% HST, so only the PRE-TAX
+// part of what was collected comes off the host's subtotal (collected ÷ 1.14).
+function billNumbers(grandTotal, collected){
+  const sub = r2(grandTotal);
+  if (BAR_TYPE === "cash") {
+    const tax = r2(sub * TAX_RATE);
+    const expected = r2(sub + tax);
+    return { sub, tax, expected, collected: r2(collected), variance: r2(collected - expected) };
+  }
+  const cashPreTax = BAR_TYPE === "both" ? r2(collected / (1 + TAX_RATE)) : 0;
+  const cashCoversAll = BAR_TYPE === "both" && sub > 0 && cashPreTax >= sub;
+  const hostBase = Math.max(0, r2(sub - cashPreTax));
+  const grat  = r2(hostBase * GRATUITY_RATE);
+  const tax   = r2(hostBase * TAX_RATE);      // tax on subtotal only — matches Micros
+  const total = r2(hostBase + grat + tax);
+  return { sub, collected: r2(collected), cashPreTax, cashCoversAll, hostBase, grat, tax, total };
+}
 
 function calcLiquorCons(sec) {
   // cons rounds UP to whole oz — Micros needs whole numbers
@@ -1370,9 +1565,11 @@ function calcLiquorCons(sec) {
     const openOz = d.o ? netOz(it,d.o) : null;
     const addOz  = d.a ? netOz(it,d.a)  : 0;   // added mid-banquet (full bottle weight)
     const endOz  = d.e ? netOz(it,d.e)  : null;
-    const hasData = openOz!==null && endOz!==null;
-    const consRaw = hasData ? Math.max(0, openOz + addOz - endOz) : null;
-    const cons    = consRaw!==null ? Math.ceil(consRaw) : null;
+    // A bottle opened mid-event may only have an "added" weight — treat its opening as 0
+    // (same as beer already does) instead of silently billing it $0.
+    const hasData = (openOz!==null || !!d.a) && endOz!==null;
+    const consRaw = hasData ? Math.max(0, (openOz||0) + addOz - endOz) : null;
+    const cons    = consRaw!==null ? ceilUnits(consRaw) : null;
     const pr      = itemPrice(sec,it);
     const sales   = cons!==null ? cons * pr : null;
     return {it, d, openOz, addOz, endOz, cons, pr, sales};
@@ -1385,9 +1582,9 @@ function calcWineCons(sec) {
     const openG  = d.o ? wineGlasses(it,d.o) : null;
     const addG   = d.a ? wineGlasses(it,d.a)  : 0;
     const endG   = d.e ? wineGlasses(it,d.e)  : null;
-    const hasData = openG!==null && endG!==null;
-    const consRaw = hasData ? Math.max(0, openG + addG - endG) : null;
-    const cons    = consRaw!==null ? Math.ceil(consRaw) : null;
+    const hasData = (openG!==null || !!d.a) && endG!==null;
+    const consRaw = hasData ? Math.max(0, (openG||0) + addG - endG) : null;
+    const cons    = consRaw!==null ? ceilUnits(consRaw) : null;
     const pr      = itemPrice(sec,it);
     const sales   = cons!==null ? cons * pr : null;
     return {it, d, ml, openG, addG, endG, cons, pr, sales};
@@ -1439,7 +1636,7 @@ function buildLiquorRows(sid) {
     const uid = `${se}_${ie}`;
     return `<tr class="${endGtOpen?'warn-row':''}">
       <td>
-        <div class="item-name">${r.it}${warnBadge}</div>
+        <div class="item-name">${r.it}${warnBadge}${missingBadge(r.d)}</div>
         <div class="item-sub">Tare: ${bw} oz</div>
         <button class="add-btn ${addHas}" onclick="toggleAddRow('liq_${uid}')" title="Add stock" aria-label="Add stock">${addLabel}</button>
         <div class="add-input-wrap" id="liq_${uid}">
@@ -1479,7 +1676,7 @@ function buildWineRows(sid) {
     const uidW = `${se}_${ie}`;
     return `<tr class="${endGtOpenW?'warn-row':''}">
       <td>
-        <div class="item-name">${r.it}${warnW}</div>
+        <div class="item-name">${r.it}${warnW}${missingBadge(r.d)}</div>
         <button class="add-btn ${addHasW}" onclick="toggleAddRow('wine_${uidW}')" title="Add stock" aria-label="Add stock">${addLabelW}</button>
         <div class="add-input-wrap" id="wine_${uidW}">
           <input class="num" type="number" step="0.05" min="0" placeholder="bottles" value="${r.d.a}"
@@ -1519,7 +1716,7 @@ function buildBeerRows(sid) {
     const uidB = `${se}_${ie}`;
     return `<tr class="${endGtOpenB?'warn-row':''}">
       <td>
-        <div class="item-name">${r.it}${warnB}</div>
+        <div class="item-name">${r.it}${warnB}${missingBadge(r.d)}</div>
         <button class="add-btn ${addHasB}" onclick="toggleAddRow('beer_${uidB}')" title="Add stock" aria-label="Add stock">${addLabelB}</button>
         <div class="add-input-wrap" id="beer_${uidB}">
           <input class="num" type="number" step="1" min="0" placeholder="bottles" value="${r.d.a}"
@@ -1557,7 +1754,7 @@ function buildMobileLiquorCards(sid) {
     return `<div class="item-card${endGtOpen?' warn-row':''}">
       <div class="item-card-header">
         <div>
-          <div class="item-card-name">${r.it}${warn}</div>
+          <div class="item-card-name">${r.it}${warn}${missingBadge(r.d)}</div>
           <div class="item-card-tare">Tare: ${bw} oz</div>
         </div>
         <div class="item-card-sales" style="${r.sales===null?'visibility:hidden':''}">${r.sales!==null?fmt$(r.sales):"—"}</div>
@@ -1603,7 +1800,7 @@ function buildMobileWineCards(sid) {
     return `<div class="item-card">
       <div class="item-card-header">
         <div>
-          <div class="item-card-name">${r.it}</div>
+          <div class="item-card-name">${r.it}${missingBadge(r.d)}</div>
           <div class="item-card-tare">${r.ml}ml · 5oz/glass · 150ml/glass</div>
         </div>
         <div class="item-card-sales" style="${r.sales===null?'visibility:hidden':''}">${r.sales!==null?fmt$(r.sales):"—"}</div>
@@ -1651,7 +1848,7 @@ function buildMobileBeerCards(sid) {
     const addHas=aB?"has-value":"";
     return `<div class="item-card${endGtOpenB?' warn-row':''}">
       <div class="item-card-header">
-        <div><div class="item-card-name">${r.it}${warn}</div></div>
+        <div><div class="item-card-name">${r.it}${warn}${missingBadge(r.d)}</div></div>
         <div class="item-card-sales" style="${r.sales===null?'visibility:hidden':''}">${r.sales!==null?fmt$(r.sales):"—"}</div>
       </div>
       <div class="item-card-fields">
@@ -1731,7 +1928,8 @@ function render() {
   // ── Summary ──
   let grandTotal = 0;
   activeSecs.forEach(sec => { grandTotal += getSecTotalSales(sec.id); });
-  const collected = Object.values(CASH_RECON).reduce((s,v)=>s+(parseFloat(v)||0),0);
+  const collected = Object.values(CASH_RECON).reduce((s,v)=>s+Math.max(0,parseFloat(v)||0),0);
+  const B = billNumbers(grandTotal, collected);
 
   // Grand plaque
   const gv = document.getElementById("grandTotalVal");
@@ -1739,18 +1937,13 @@ function render() {
   if (gv && gl) {
     if (BAR_TYPE === "cash") {
       gl.textContent = "Expected from guests · consumption + 14% HST";
-      gv.textContent = fmt$(grandTotal + grandTotal*TAX_RATE);
+      gv.textContent = fmt$(B.expected);
     } else if (BAR_TYPE === "both") {
-      const hostBase = Math.max(0, grandTotal - collected);
-      const grat = hostBase * GRATUITY_RATE;
-      const tax  = hostBase * TAX_RATE;   // tax on subtotal only — matches Micros
-      gl.textContent = "Host owes · after cash · incl. 18% grat + 14% HST";
-      gv.textContent = (collected > grandTotal && grandTotal > 0)
-        ? "$0.00 — cash bar covers all"
-        : fmt$(hostBase + grat + tax);
+      gl.textContent = "Host owes · after cash bar sales · incl. 18% grat + 14% HST";
+      gv.textContent = B.cashCoversAll ? "$0.00 — cash bar covers all" : fmt$(B.total);
     } else {
       gl.textContent = "Total owing · incl. 18% grat + 14% HST";
-      gv.textContent = fmt$(grandTotal + grandTotal*GRATUITY_RATE + grandTotal*TAX_RATE);
+      gv.textContent = fmt$(B.total);
     }
   }
 
@@ -1786,9 +1979,8 @@ function render() {
     }).join("");
     rowsHtml += `<tr class="sales-row"><td colspan="4">Subtotal — all categories</td><td class="tot-sales">${fmt$(grandTotal)}</td></tr>`;
     if (BAR_TYPE === "both") {
-      const hostBase = Math.max(0, grandTotal - collected);
-      rowsHtml += `<tr class="r-deduct"><td colspan="4">Less: cash bar collected</td><td class="calc-val">− ${fmt$(collected)}</td></tr>`;
-      rowsHtml += `<tr class="r-hostsub"><td colspan="4">Host subtotal</td><td>${fmt$(hostBase)}</td></tr>`;
+      rowsHtml += `<tr class="r-deduct"><td colspan="4">Less: cash bar sales, pre-tax (${fmt$(B.collected)} collected ÷ 1.14)</td><td class="calc-val">− ${fmt$(B.cashPreTax)}</td></tr>`;
+      rowsHtml += `<tr class="r-hostsub"><td colspan="4">Host subtotal</td><td>${fmt$(B.hostBase)}</td></tr>`;
     }
     ts.innerHTML = rowsHtml;
   }
@@ -1797,35 +1989,26 @@ function render() {
   const tt = document.getElementById("tb-totals");
   if (tt) {
     if (BAR_TYPE === "cash") {
-      const cashTax      = grandTotal * TAX_RATE;   // tax on subtotal only
-      const cashExpected = grandTotal + cashTax;
-      const variance     = collected - cashExpected;
-      const vtxt = (variance < 0 ? "−$" : "+$") + Math.abs(variance).toFixed(2);
       tt.innerHTML = `
-        <tr><td>Consumption value (pre-tax)</td><td>${fmt$(grandTotal)}</td></tr>
-        <tr><td>HST / Tax (14%)</td><td>${fmt$(cashTax)}</td></tr>
-        <tr class="r-strong"><td>Expected from guests</td><td>${fmt$(cashExpected)}</td></tr>
-        <tr class="r-strong"><td>Total collected</td><td>${fmt$(collected)}</td></tr>
-        <tr class="r-var ${variance>=0?'pos':'neg'}"><td>Variance</td><td>${vtxt}</td></tr>`;
+        <tr><td>Consumption value (pre-tax)</td><td>${fmt$(B.sub)}</td></tr>
+        <tr><td>HST / Tax (14%)</td><td>${fmt$(B.tax)}</td></tr>
+        <tr class="r-strong"><td>Expected from guests</td><td>${fmt$(B.expected)}</td></tr>
+        <tr class="r-strong"><td>Total collected</td><td>${fmt$(B.collected)}</td></tr>
+        <tr class="r-var ${B.variance>=0?'pos':'neg'}"><td>Variance</td><td>${fmtSigned$(B.variance)}</td></tr>`;
     } else {
-      const hostBase = BAR_TYPE==="both" ? Math.max(0, grandTotal - collected) : grandTotal;
-      const cashCoversAll = BAR_TYPE==="both" && collected > grandTotal && grandTotal > 0;
-      const grat = hostBase * GRATUITY_RATE;
-      const tax  = hostBase * TAX_RATE;   // tax on subtotal only — matches Micros
-      const finalTotal = hostBase + grat + tax;
       let rows = "";
       if (BAR_TYPE === "both") {
-        rows += `<tr><td>Total consumption (host + cash)</td><td>${fmt$(grandTotal)}</td></tr>`;
-        rows += `<tr class="r-deduct"><td>Less: cash bar collected</td><td>− ${fmt$(collected)}</td></tr>`;
-        rows += `<tr class="r-hostsub"><td>Host subtotal</td><td>${cashCoversAll ? "$0.00" : fmt$(hostBase)}</td></tr>`;
+        rows += `<tr><td>Total consumption (host + cash)</td><td>${fmt$(B.sub)}</td></tr>`;
+        rows += `<tr class="r-deduct"><td>Less: cash bar sales, pre-tax (${fmt$(B.collected)} ÷ 1.14)</td><td>− ${fmt$(B.cashPreTax)}</td></tr>`;
+        rows += `<tr class="r-hostsub"><td>Host subtotal</td><td>${fmt$(B.hostBase)}</td></tr>`;
       } else {
-        rows += `<tr><td>Subtotal</td><td>${fmt$(grandTotal)}</td></tr>`;
+        rows += `<tr><td>Subtotal</td><td>${fmt$(B.sub)}</td></tr>`;
       }
-      rows += `<tr><td>Auto-gratuity (18%)</td><td>${fmt$(grat)}</td></tr>`;
-      rows += `<tr><td>HST / Tax (14%)</td><td>${fmt$(tax)}</td></tr>`;
+      rows += `<tr><td>Auto-gratuity (18%)</td><td>${fmt$(B.grat)}</td></tr>`;
+      rows += `<tr><td>HST / Tax (14%)</td><td>${fmt$(B.tax)}</td></tr>`;
       if (TICKET_TOTAL > 0) rows += `<tr><td>Host bar tickets received</td><td>${TICKET_TOTAL}</td></tr>`;
-      rows += `<tr class="r-total"><td>TOTAL OWING</td><td>${fmt$(finalTotal)}</td></tr>`;
-      if (cashCoversAll) rows += `<tr><td colspan="2" style="text-align:center;color:var(--green);font-size:11px">Cash collected exceeds total — host owes nothing</td></tr>`;
+      rows += `<tr class="r-total"><td>TOTAL OWING</td><td>${fmt$(B.total)}</td></tr>`;
+      if (B.cashCoversAll) rows += `<tr><td colspan="2" style="text-align:center;color:var(--green);font-size:11px">Cash bar sales cover all consumption — host owes nothing</td></tr>`;
       tt.innerHTML = rows;
     }
   }
@@ -1863,33 +2046,46 @@ function renderRecon() {
     const i = document.getElementById("rc-"+k);
     if (i && document.activeElement !== i) i.value = CASH_RECON[k] ? CASH_RECON[k] : "";
   });
-  const collected = keys.reduce((s,k)=>s+(parseFloat(CASH_RECON[k])||0),0);
+  const collected = keys.reduce((s,k)=>s+Math.max(0,parseFloat(CASH_RECON[k])||0),0);
   let grandAll = 0;
   ALL_SECS.forEach(s => { if(ACTIVE[s.id] && ACTIVE[s.id].size>0) grandAll += getSecTotalSales(s.id); });
-  const expected = grandAll + grandAll*TAX_RATE;   // consumption + 14% HST — no grat on cash bar
-  const variance = collected - expected;
+  const B = billNumbers(grandAll, collected);
 
   const box = document.getElementById("varianceBox");
   const val = document.getElementById("varianceVal");
-  if (box && val) {
-    box.className = "variance-box " + (variance > 0.004 ? "over" : variance < -0.004 ? "short" : "zero");
-    val.textContent = (variance < 0 ? "−$" : "+$") + Math.abs(variance).toFixed(2);
-  }
+  const lbl = document.getElementById("vbLabel");
+  const hint = document.getElementById("vbHint");
   const tr = document.getElementById("tb-recon");
-  if (tr) {
-    let rows = keys.map(k => `<tr><td>${labels[k]}</td><td class="calc-val">${fmt$(parseFloat(CASH_RECON[k])||0)}</td></tr>`).join("");
-    rows += `<tr class="tot-row"><td>Total collected</td><td class="cons-val">${fmt$(collected)}</td></tr>`;
-    rows += `<tr><td>Consumption + HST (14%)</td><td class="calc-val">${fmt$(expected)}</td></tr>`;
-    rows += `<tr class="sales-row"><td>Variance</td><td style="color:${variance<-0.004?'var(--red)':'var(--green)'}">${(variance<0?"−$":"+$")+Math.abs(variance).toFixed(2)}</td></tr>`;
-    tr.innerHTML = rows;
+  let rows = keys.map(k => `<tr><td>${labels[k]}</td><td class="calc-val">${fmt$(Math.max(0,parseFloat(CASH_RECON[k])||0))}</td></tr>`).join("");
+  rows += `<tr class="tot-row"><td>Total collected</td><td class="cons-val">${fmt$(B.collected)}</td></tr>`;
+
+  if (BAR_TYPE === "both") {
+    // Host + Cash: there is no way to know which drinks were host vs cash, so a cash
+    // variance can't be calculated here. Show what comes off the host bill instead.
+    if (box && val) { box.className = "variance-box zero"; val.textContent = "− " + fmt$(B.cashPreTax); }
+    if (lbl)  lbl.textContent  = "Comes off the host bill (cash bar sales, pre-tax)";
+    if (hint) hint.textContent = "Total collected ÷ 1.14. Enter what the cash bar actually sold (exclude tips). If the drawer is short, the host bill goes up by the shortfall.";
+    rows += `<tr><td>Cash bar sales, pre-tax (÷ 1.14)</td><td class="calc-val">${fmt$(B.cashPreTax)}</td></tr>`;
+    rows += `<tr><td>HST collected at cash bar</td><td class="calc-val">${fmt$(r2(B.collected - B.cashPreTax))}</td></tr>`;
+  } else {
+    if (box && val) {
+      box.className = "variance-box " + (B.variance > 0.004 ? "over" : B.variance < -0.004 ? "short" : "zero");
+      val.textContent = fmtSigned$(B.variance);
+    }
+    if (lbl)  lbl.textContent  = "Variance (collected vs expected)";
+    if (hint) hint.textContent = "Total collected minus (consumption + 14% HST). Tips go to bartender.";
+    rows += `<tr><td>Consumption + HST (14%)</td><td class="calc-val">${fmt$(B.expected)}</td></tr>`;
+    rows += `<tr class="sales-row"><td>Variance</td><td style="color:${B.variance<-0.004?'var(--red)':'var(--green)'}">${fmtSigned$(B.variance)}</td></tr>`;
   }
+  if (tr) tr.innerHTML = rows;
 }
 
 // ─── DATA SETTERS ─────────────────────────────────────────────────────────────
-const liveDoc = () => dbfs.collection("banquet_live").doc("current");
+const liveDoc = () => dbfs.collection("banquet_live").doc(CURRENT_SHEET_ID || "current");
 
 function set(sid,it,field,val){
-  dlog("set", sid + " / " + it + " / " + field + " = " + val);
+  // A typed minus sign would turn into extra consumption (e.g. beer 10 open, "-5" end = 15 sold)
+  if (val !== "" && parseFloat(val) < 0) { showToast("Counts can't be negative — not saved"); render(); return; }
   const oldVal = DAT[sid] && DAT[sid][it] ? DAT[sid][it][field] : "";
   if(DAT[sid]&&DAT[sid][it]) DAT[sid][it][field]=val;
   render();
@@ -1932,14 +2128,43 @@ function saveTicketNotes(v){
     liveDoc().update({ ticketNotes: TICKET_NOTES }).catch(()=>{});
   }, 600);
 }
+const _reconLogTimers = {};
 function setRecon(key,v){
+  if (v !== "" && parseFloat(v) < 0) { showToast("Amounts can't be negative"); v = ""; const i=document.getElementById("rc-"+key); if(i) i.value=""; }
+  const before = parseFloat(CASH_RECON[key])||0;
   CASH_RECON[key] = v; render();
+  const amount = parseFloat(v)||0;
   const fp = new firebase.firestore.FieldPath("cashRecon", key);
-  liveDoc().update(fp, parseFloat(v)||0).catch(()=>{});
+  liveDoc().update(fp, amount).catch(()=>{ showToast("Sync failed — check connection"); });
+  // Log money entries (once the person stops typing) so a short drawer can be traced later.
+  if (!_reconLogTimers[key]) _reconLogTimers[key] = { from: before };
+  clearTimeout(_reconLogTimers[key].t);
+  _reconLogTimers[key].t = setTimeout(() => {
+    const from = _reconLogTimers[key].from; delete _reconLogTimers[key];
+    if (Math.abs(from - amount) > 0.004) {
+      const lbl = {cash:"Cash",visa:"Visa",mastercard:"Mastercard",amex:"Amex",debit:"Debit",roomCharge:"Room charge"}[key] || key;
+      logActivity(`Cash bar — ${lbl} changed ${fmt$(from)} → ${fmt$(amount)}`);
+    }
+  }, 1500);
+}
+
+// Rows that were started but are missing a count are billed $0 — list them before printing.
+function incompleteItems(){
+  const out = [];
+  ALL_SECS.forEach(sec => (ACTIVE[sec.id] ? [...ACTIVE[sec.id]] : []).forEach(it => {
+    const m = missingCount(DAT[sec.id] && DAT[sec.id][it]);
+    if (m) out.push(`${it} (${sec.label}) — no ${m}`);
+  }));
+  return out;
 }
 
 // ─── PDF ──────────────────────────────────────────────────────────────────────
 function downloadPDF() {
+  const missing = incompleteItems();
+  if (missing.length && !confirm(
+      `${missing.length} item${missing.length>1?"s are":" is"} missing a count and will be billed $0:\n\n• ` +
+      missing.slice(0,12).join("\n• ") + (missing.length>12 ? `\n…and ${missing.length-12} more` : "") +
+      `\n\nPress Cancel to go back and fix, or OK to download anyway.`)) return;
   document.getElementById("pdfOverlay").classList.add("open");
   setTimeout(()=>{
     try {
@@ -2177,14 +2402,9 @@ function downloadPDF() {
       curY = doc.lastAutoTable.finalY + 12;
 
       // Bill numbers
-      const collectedPDF = Object.values(CASH_RECON).reduce((s,v)=>s+(parseFloat(v)||0),0);
-      const cashTaxOnly  = grandTotal * TAX_RATE;              // tax on subtotal only
-      const cashExpected = grandTotal + cashTaxOnly;
-      const hostBase = BAR_TYPE==="both" ? Math.max(0, grandTotal - collectedPDF) : grandTotal;
-      const cashExceedsTotal = BAR_TYPE==="both" && collectedPDF > grandTotal && grandTotal > 0;
-      const gratPDF = hostBase * GRATUITY_RATE;
-      const taxPDF  = hostBase * TAX_RATE;                     // tax on subtotal only — matches Micros
-      const finalTotalPDF = hostBase + gratPDF + taxPDF;
+      // Same numbers as the on-screen receipt — both come from billNumbers()
+      const collectedPDF = Object.values(CASH_RECON).reduce((s,v)=>s+Math.max(0,parseFloat(v)||0),0);
+      const BP = billNumbers(grandTotal, collectedPDF);
 
       doc.setFontSize(10); doc.setFont("helvetica","bold"); doc.setTextColor(35,32,26);
       doc.text("Bill breakdown", ML, curY + 4);
@@ -2200,9 +2420,9 @@ function downloadPDF() {
         const reconLabels = {cash:"Cash",visa:"Visa",mastercard:"Mastercard",amex:"Amex",debit:"Debit",roomCharge:"Room charge"};
         const cashLines = Object.keys(CASH_RECON).filter(k=>parseFloat(CASH_RECON[k])>0);
         billBody.push(
-          ["Consumption value (pre-tax)", fmt$(grandTotal)],
-          ["HST / Tax (14%)", fmt$(cashTaxOnly)],
-          ["Expected total from guests", fmt$(cashExpected)],
+          ["Consumption value (pre-tax)", fmt$(BP.sub)],
+          ["HST / Tax (14%)", fmt$(BP.tax)],
+          ["Expected total from guests", fmt$(BP.expected)],
           ["— Cash bar payments —", ""]
         );
         if (cashLines.length > 0) {
@@ -2210,13 +2430,13 @@ function downloadPDF() {
         } else {
           billBody.push(["  No payments entered", "—"]);
         }
-        const cashVariance = collectedPDF - cashExpected;
+        const cashVariance = BP.variance;
         doc.autoTable({
           startY: curY,
           body: billBody,
           foot: [
-            ["Total collected", fmt$(collectedPDF)],
-            ["Variance", (cashVariance>=0?"+":"") + fmt$(cashVariance)]
+            ["Total collected", fmt$(BP.collected)],
+            ["Variance", fmtSigned$(cashVariance, "-")]
           ],
           theme: "grid",
           styles: {fontSize:8.5, cellPadding:{top:4,bottom:4,left:5,right:5}, font:"helvetica", textColor:[60,60,60]},
@@ -2237,17 +2457,17 @@ function downloadPDF() {
       } else {
         if (BAR_TYPE === "both") {
           billBody.push(
-            ["Total consumption (host + cash bar)", fmt$(grandTotal)],
-            ["Less: cash bar collected",            "- " + fmt$(collectedPDF)],
-            ["Host subtotal",                       cashExceedsTotal ? "$0.00  (cash bar covers all)" : fmt$(hostBase)]
+            ["Total consumption (host + cash bar)", fmt$(BP.sub)],
+            ["Less: cash bar sales, pre-tax (" + fmt$(BP.collected) + " ÷ 1.14)", "- " + fmt$(BP.cashPreTax)],
+            ["Host subtotal",                       BP.cashCoversAll ? "$0.00  (cash bar covers all)" : fmt$(BP.hostBase)]
           );
-          if (cashExceedsTotal) billBody.push(["Note: cash collected exceeds total — host owes nothing", ""]);
+          if (BP.cashCoversAll) billBody.push(["Note: cash bar sales cover all consumption — host owes nothing", ""]);
         } else {
-          billBody.push(["Subtotal", fmt$(grandTotal)]);
+          billBody.push(["Subtotal", fmt$(BP.sub)]);
         }
         billBody.push(
-          ["Auto-gratuity (18%)", fmt$(gratPDF)],
-          ["HST / Tax (14%)",     fmt$(taxPDF)]
+          ["Auto-gratuity (18%)", fmt$(BP.grat)],
+          ["HST / Tax (14%)",     fmt$(BP.tax)]
         );
         if (TICKET_TOTAL > 0) billBody.push(["Host bar tickets received", String(TICKET_TOTAL)]);
         if (BAR_TYPE === "both") {
@@ -2256,13 +2476,13 @@ function downloadPDF() {
           if (cashLines.length > 0) {
             billBody.push(["— Cash bar payments —", ""]);
             cashLines.forEach(k => billBody.push(["  " + reconLabels[k], fmt$(parseFloat(CASH_RECON[k]))]));
-            billBody.push(["  Total cash collected", fmt$(collectedPDF)]);
+            billBody.push(["  Total cash collected (incl. HST)", fmt$(BP.collected)]);
           }
         }
         doc.autoTable({
           startY: curY,
           body: billBody,
-          foot: [["TOTAL OWING", fmt$(finalTotalPDF)]],
+          foot: [["TOTAL OWING", fmt$(BP.total)]],
           theme: "grid",
           styles: {fontSize:8.5, cellPadding:{top:4,bottom:4,left:5,right:5}, font:"helvetica", textColor:[60,60,60]},
           footStyles: {fillColor:[35,32,26], fontStyle:"bold", textColor:[216,167,85], fontSize:11},
@@ -2325,13 +2545,29 @@ async function doSave(){
   const name = document.getElementById("saveName").value.trim();
   if(!name){ showToast("Give it a name first"); return; }
   try {
+    // Saving under a name that already exists REPLACES that record. Check first and make
+    // the consequence explicit, so a name collision can't silently destroy a past banquet.
+    const existing = await dbfs.collection("banquet_saves").doc(name).get();
+    if (existing.exists) {
+      const prev = existing.data();
+      const when = prev.createdAt && prev.createdAt.toDate
+        ? prev.createdAt.toDate().toLocaleString() : "an earlier session";
+      const who = prev.createdBy ? " by " + prev.createdBy : "";
+      if (!confirm(
+        `A save named "${name}" already exists.\n\n` +
+        `It was saved ${when}${who}` +
+        (prev.group ? ` for "${prev.group}"` : "") + `.\n\n` +
+        `Saving will PERMANENTLY REPLACE it with the current sheet. This cannot be undone.\n\n` +
+        `Continue and overwrite?`
+      )) return;
+    }
     const snap = getSnapshot();
     await dbfs.collection("banquet_saves").doc(name).set({
       ...snap, createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: ME.username
     });
-    await logActivity(`Saved sheet as "${name}"`);
+    await logActivity(existing.exists ? `Overwrote saved sheet "${name}"` : `Saved sheet as "${name}"`);
     closeSaveModal();
-    showToast("Saved — " + name);
+    showToast((existing.exists ? "Overwritten — " : "Saved — ") + name);
   } catch(e){ showToast("Save failed — check connection"); }
 }
 
@@ -2359,21 +2595,30 @@ async function renderSavesList(){
   } catch(e){ list.innerHTML = `<div class="empty-msg">Could not load saves — check connection.</div>`; }
 }
 async function doLoad(name){
-  if(!confirm(`Load "${name}"?\n\nThis becomes the live sheet on ALL devices, replacing whatever is currently active.`)) return;
+  if(!confirm(`Open "${name}"?\n\nIt opens as its own live sheet. Any banquet already running is left untouched.`)) return;
   try {
     const doc = await dbfs.collection("banquet_saves").doc(name).get();
     if (!doc.exists){ showToast("Save not found"); return; }
     const s = doc.data();
-    await dbfs.collection("banquet_live").doc("current").set({
-      active: true, date:s.date, group:s.group, bar:s.bar, room:s.room, barType:s.barType||"host",
+    // Opens as a NEW sheet rather than overwriting whatever is live, so reopening an
+    // old banquet can never wipe one that's currently in progress.
+    const sheetId = newSheetId();
+    await dbfs.collection("banquet_live").doc(sheetId).set({
+      active: true, date:s.date||"", group:s.group||"", bar:s.bar||"", room:s.room||"",
+      barType:s.barType||"host",
       activeItems: s.activeItems||{}, data: s.data||{},
       ticketTotal: s.ticketTotal||0, ticketNotes: s.ticketNotes||"",
       cashRecon: s.cashRecon||{cash:0,visa:0,mastercard:0,amex:0,debit:0,roomCharge:0},
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: ME.username
     });
-    await logActivity(`Loaded saved sheet "${name}" — now live on all devices`);
+    CURRENT_SHEET_ID = sheetId;
+    try { localStorage.setItem("banquet_last_sheet", sheetId); } catch(e){}
+    _userPage = null; _lastActiveItemsSig = null;
+    startLiveSync();
+    await logActivity(`Opened saved sheet "${name}" as a live sheet`);
     closeLoadModal();
-    showToast("Loaded — " + name);
+    showToast("Opened — " + name);
   } catch(e){ showToast("Load failed — check connection"); }
 }
 async function doDelete(name){
@@ -2401,15 +2646,21 @@ function importJSON(ev){
   reader.onload = async e => {
     try {
       const snap = JSON.parse(e.target.result);
-      if(!confirm("Import this file as the live sheet on ALL devices?")) return;
+      if(!confirm("Import this file?\n\nIt opens as its own live sheet. Any banquet already running is left untouched.")) return;
       const activeItems = snap.activeItems || snap.active || {};
-      await dbfs.collection("banquet_live").doc("current").set({
+      const sheetId = newSheetId();
+      await dbfs.collection("banquet_live").doc(sheetId).set({
         active: true, date:snap.date||"", group:snap.group||"", bar:snap.bar||"", room:snap.room||"",
         barType: snap.barType||"host", activeItems, data: snap.data||{},
         ticketTotal: snap.ticketTotal||0, ticketNotes: snap.ticketNotes||"",
         cashRecon: snap.cashRecon||{cash:0,visa:0,mastercard:0,amex:0,debit:0,roomCharge:0},
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: ME.username
       });
+      CURRENT_SHEET_ID = sheetId;
+      try { localStorage.setItem("banquet_last_sheet", sheetId); } catch(e2){}
+      _userPage = null; _lastActiveItemsSig = null;
+      startLiveSync();
       await logActivity(`Imported sheet from file "${file.name}"`);
       showToast("Imported — " + file.name);
     } catch(err){ showToast("Import failed — not a valid file"); }
@@ -2474,7 +2725,10 @@ async function loadAccounts(){
         <div><div class="si-name">${escHtml(u.username)} <span class="role-badge" style="background:${u.role==='manager'?'var(--brass)':'var(--blue)'}">${escHtml(String(u.role||"").toUpperCase())}</span></div>
           <div class="si-date">${isSelf ? "This is you" : ""}</div></div>
         <div class="si-btns">
-          ${isSelf ? "" : `<button class="btn btn-danger" onclick="deleteAccount('${doc.id}','${safe}')">Remove access</button>`}
+          ${isSelf
+            ? `<button class="btn" onclick="changeMyPassword()">Change my password</button>`
+            : `<button class="btn" onclick="resetAccountPassword('${doc.id}','${safe}')">Reset password</button>
+               <button class="btn btn-danger" onclick="deleteAccount('${doc.id}','${safe}')">Remove access</button>`}
         </div>
       </div>`;
     }).join("") || `<div class="activity-empty">No accounts yet.</div>`;
@@ -2513,6 +2767,73 @@ async function addAccount(){
     loadAccounts();
   } catch(e){ err.textContent = friendlyAuthError(e); }
 }
+// ─── PASSWORD MANAGEMENT ──────────────────────────────────────────────────────
+// No Cloud Function (and therefore no paid Firebase plan) is needed here.
+//
+// Resetting SOMEONE ELSE'S password works because logins are indirected through the
+// `usernames` lookup: we create a brand-new auth account for the same username with a
+// fresh internal email, repoint the lookup at it, and delete the old app-level record.
+// The person then signs in with the SAME username and the new password. Their previous
+// auth account is orphaned and unusable — harmless, and invisible to staff.
+//
+// Changing YOUR OWN password uses Firebase's normal updatePassword on the live session,
+// which keeps your uid (and therefore your history) intact.
+async function resetAccountPassword(uid, username){
+  const pw = prompt(`New password for "${username}" (minimum 6 characters):`);
+  if (pw === null) return;
+  if (!pw || pw.length < 6) { showToast("Password must be at least 6 characters"); return; }
+  if (!confirm(
+    `Reset the password for "${username}"?\n\n` +
+    `They will sign in with the SAME username and this new password.\n` +
+    `Their old password stops working immediately.\n\nContinue?`
+  )) return;
+  try {
+    const oldDoc = await dbfs.collection("users").doc(uid).get();
+    if (!oldDoc.exists) { showToast("Account not found"); loadAccounts(); return; }
+    const role = oldDoc.data().role || "staff";
+
+    const sAuth = getSecondaryAuth();
+    const authEmail = generateUniqueAuthEmail(username);
+    const cred = await sAuth.createUserWithEmailAndPassword(authEmail, pw);
+    const newUid = cred.user.uid;
+
+    const batch = dbfs.batch();
+    batch.set(dbfs.collection("users").doc(newUid), {
+      username, role,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdBy: ME.username
+    });
+    batch.set(dbfs.collection("usernames").doc(normalizeUsername(username)), { authEmail, uid: newUid });
+    batch.delete(dbfs.collection("users").doc(uid));
+    await batch.commit();
+    await sAuth.signOut();
+
+    await logActivity(`Reset password for ${username}`);
+    showToast("Password reset — " + username);
+    loadAccounts();
+  } catch(e){
+    showToast(friendlyAuthError(e));
+  }
+}
+
+async function changeMyPassword(){
+  const pw = prompt("Your new password (minimum 6 characters):");
+  if (pw === null) return;
+  if (!pw || pw.length < 6) { showToast("Password must be at least 6 characters"); return; }
+  try {
+    await auth.currentUser.updatePassword(pw);
+    await logActivity("Changed their own password");
+    showToast("Your password has been changed");
+  } catch(e){
+    // Firebase requires a recent sign-in for this specific action
+    if (e && e.code === "auth/requires-recent-login") {
+      showToast("For security, sign out and back in, then try again");
+    } else {
+      showToast(friendlyAuthError(e));
+    }
+  }
+}
+
 async function deleteAccount(uid, username){
   if (!confirm(`Remove "${username}"'s access to this app? This cannot be undone here (their login will simply no longer work in this app).`)) return;
   try {
@@ -2534,7 +2855,7 @@ function showToast(msg){
 }
 
 // Modal backdrop close
-["saveModal","loadModal"].forEach(id=>{
+["saveModal","loadModal","sheetModal"].forEach(id=>{
   const m = document.getElementById(id);
   m.addEventListener("click", e => { if(e.target===m) m.classList.remove("open"); });
 });
