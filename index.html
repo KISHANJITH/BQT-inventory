@@ -1359,6 +1359,7 @@ function buildPages() {
         <div class="recon-card"><label>Amex</label><div class="money"><span class="cur">$</span><input type="number" step="0.01" min="0" placeholder="0.00" inputmode="decimal" id="rc-amex" oninput="setRecon('amex',this.value)"></div></div>
         <div class="recon-card"><label>Debit</label><div class="money"><span class="cur">$</span><input type="number" step="0.01" min="0" placeholder="0.00" inputmode="decimal" id="rc-debit" oninput="setRecon('debit',this.value)"></div></div>
         <div class="recon-card"><label>Room charge</label><div class="money"><span class="cur">$</span><input type="number" step="0.01" min="0" placeholder="0.00" inputmode="decimal" id="rc-roomCharge" oninput="setRecon('roomCharge',this.value)"></div></div>
+        <div class="recon-card" style="border-style:dashed"><label>Cash tips in till <span style="font-weight:400;opacity:.7">(taken off)</span></label><div class="money"><span class="cur">$</span><input type="number" step="0.01" min="0" placeholder="0.00" inputmode="decimal" id="rc-tips" oninput="setRecon('tips',this.value)"></div></div>
       </div>
       <div class="variance-box zero" id="varianceBox">
         <div>
@@ -1558,6 +1559,27 @@ function billNumbers(grandTotal, collected){
   return { sub, collected: r2(collected), cashPreTax, cashCoversAll, hostBase, grat, tax, total };
 }
 
+// ─── CASH RECON HELPERS ───────────────────────────────────────────────────────
+const RECON_PAY_KEYS = ["cash","visa","mastercard","amex","debit","roomCharge"];
+const RECON_LABELS = {cash:"Cash",visa:"Visa",mastercard:"Mastercard",amex:"Amex",debit:"Debit",roomCharge:"Room charge",tips:"Cash tips in till"};
+function reconNum(k){ return Math.max(0, parseFloat(CASH_RECON[k])||0); }
+function reconTips(){ return reconNum("tips"); }
+// What guests actually paid for drinks: every payment, minus any cash tips sitting in the till
+function reconCollected(){ return Math.max(0, RECON_PAY_KEYS.reduce((s,k)=>s+reconNum(k),0) - reconTips()); }
+// How much of "expected" exists only because each bottle is rounded UP to a whole oz / glass
+// (incl. 14% HST). Guests never paid this, so a cash bar looks short by about this much.
+function roundingAllowance(){
+  let pre = 0;
+  ALL_SECS.forEach(sec => {
+    if (!ACTIVE[sec.id] || !ACTIVE[sec.id].size) return;
+    if (sec.type !== "liquor" && sec.type !== "wine") return;
+    (sec.type==="liquor" ? calcLiquorCons(sec) : calcWineCons(sec)).forEach(r => {
+      if (r.cons !== null && r.raw !== null) pre += Math.max(0, r.cons - r.raw) * r.pr;
+    });
+  });
+  return r2(pre * (1 + TAX_RATE));
+}
+
 function calcLiquorCons(sec) {
   // cons rounds UP to whole oz — Micros needs whole numbers
   return [...(ACTIVE[sec.id]||[])].map(it => {
@@ -1572,7 +1594,7 @@ function calcLiquorCons(sec) {
     const cons    = consRaw!==null ? ceilUnits(consRaw) : null;
     const pr      = itemPrice(sec,it);
     const sales   = cons!==null ? cons * pr : null;
-    return {it, d, openOz, addOz, endOz, cons, pr, sales};
+    return {it, d, openOz, addOz, endOz, cons, raw: consRaw, pr, sales};
   });
 }
 function calcWineCons(sec) {
@@ -1587,7 +1609,7 @@ function calcWineCons(sec) {
     const cons    = consRaw!==null ? ceilUnits(consRaw) : null;
     const pr      = itemPrice(sec,it);
     const sales   = cons!==null ? cons * pr : null;
-    return {it, d, ml, openG, addG, endG, cons, pr, sales};
+    return {it, d, ml, openG, addG, endG, cons, raw: consRaw, pr, sales};
   });
 }
 function calcBeerCons(sec) {
@@ -1928,7 +1950,7 @@ function render() {
   // ── Summary ──
   let grandTotal = 0;
   activeSecs.forEach(sec => { grandTotal += getSecTotalSales(sec.id); });
-  const collected = Object.values(CASH_RECON).reduce((s,v)=>s+Math.max(0,parseFloat(v)||0),0);
+  const collected = reconCollected();
   const B = billNumbers(grandTotal, collected);
 
   // Grand plaque
@@ -1993,8 +2015,11 @@ function render() {
         <tr><td>Consumption value (pre-tax)</td><td>${fmt$(B.sub)}</td></tr>
         <tr><td>HST / Tax (14%)</td><td>${fmt$(B.tax)}</td></tr>
         <tr class="r-strong"><td>Expected from guests</td><td>${fmt$(B.expected)}</td></tr>
-        <tr class="r-strong"><td>Total collected</td><td>${fmt$(B.collected)}</td></tr>
-        <tr class="r-var ${B.variance>=0?'pos':'neg'}"><td>Variance</td><td>${fmtSigned$(B.variance)}</td></tr>`;
+        ${reconTips()>0?`<tr><td>Cash tips in till (taken off)</td><td>− ${fmt$(reconTips())}</td></tr>`:""}
+        <tr class="r-strong"><td>Total collected${reconTips()>0?" (excl. tips)":""}</td><td>${fmt$(B.collected)}</td></tr>
+        <tr class="r-var ${B.variance>=0?'pos':'neg'}"><td>Variance</td><td>${fmtSigned$(B.variance)}</td></tr>
+        <tr><td>Rounding up to whole oz/glasses</td><td>+ ${fmt$(roundingAllowance())}</td></tr>
+        <tr class="r-strong"><td>Real variance (after rounding)</td><td>${fmtSigned$(r2(B.variance + roundingAllowance()))}</td></tr>`;
     } else {
       let rows = "";
       if (BAR_TYPE === "both") {
@@ -2040,13 +2065,14 @@ function renderTickets() {
 }
 
 function renderRecon() {
-  const keys = ["cash","visa","mastercard","amex","debit","roomCharge"];
-  const labels = {cash:"Cash",visa:"Visa",mastercard:"Mastercard",amex:"Amex",debit:"Debit",roomCharge:"Room charge"};
-  keys.forEach(k => {
+  const keys = RECON_PAY_KEYS;
+  const labels = RECON_LABELS;
+  [...keys, "tips"].forEach(k => {
     const i = document.getElementById("rc-"+k);
     if (i && document.activeElement !== i) i.value = CASH_RECON[k] ? CASH_RECON[k] : "";
   });
-  const collected = keys.reduce((s,k)=>s+Math.max(0,parseFloat(CASH_RECON[k])||0),0);
+  const collected = reconCollected();
+  const tips = reconTips();
   let grandAll = 0;
   ALL_SECS.forEach(s => { if(ACTIVE[s.id] && ACTIVE[s.id].size>0) grandAll += getSecTotalSales(s.id); });
   const B = billNumbers(grandAll, collected);
@@ -2056,8 +2082,9 @@ function renderRecon() {
   const lbl = document.getElementById("vbLabel");
   const hint = document.getElementById("vbHint");
   const tr = document.getElementById("tb-recon");
-  let rows = keys.map(k => `<tr><td>${labels[k]}</td><td class="calc-val">${fmt$(Math.max(0,parseFloat(CASH_RECON[k])||0))}</td></tr>`).join("");
-  rows += `<tr class="tot-row"><td>Total collected</td><td class="cons-val">${fmt$(B.collected)}</td></tr>`;
+  let rows = keys.map(k => `<tr><td>${labels[k]}</td><td class="calc-val">${fmt$(reconNum(k))}</td></tr>`).join("");
+  if (tips > 0) rows += `<tr><td>Less: cash tips in till (paid to bartender)</td><td class="calc-val">− ${fmt$(tips)}</td></tr>`;
+  rows += `<tr class="tot-row"><td>Total collected${tips>0?" (excl. tips)":""}</td><td class="cons-val">${fmt$(B.collected)}</td></tr>`;
 
   if (BAR_TYPE === "both") {
     // Host + Cash: there is no way to know which drinks were host vs cash, so a cash
@@ -2072,10 +2099,16 @@ function renderRecon() {
       box.className = "variance-box " + (B.variance > 0.004 ? "over" : B.variance < -0.004 ? "short" : "zero");
       val.textContent = fmtSigned$(B.variance);
     }
+    const allow = roundingAllowance();
+    const real  = r2(B.variance + allow);
     if (lbl)  lbl.textContent  = "Variance (collected vs expected)";
-    if (hint) hint.textContent = "Total collected minus (consumption + 14% HST). Tips go to bartender.";
+    if (hint) hint.textContent = allow > 0
+      ? `Rounding up to whole oz/glasses accounts for ${fmt$(allow)} of this → real variance ${fmtSigned$(real)}.`
+      : "Total collected minus (consumption + 14% HST). Tips go to bartender.";
     rows += `<tr><td>Consumption + HST (14%)</td><td class="calc-val">${fmt$(B.expected)}</td></tr>`;
     rows += `<tr class="sales-row"><td>Variance</td><td style="color:${B.variance<-0.004?'var(--red)':'var(--green)'}">${fmtSigned$(B.variance)}</td></tr>`;
+    rows += `<tr><td>Rounding up to whole oz/glasses (incl. HST)</td><td class="calc-val">+ ${fmt$(allow)}</td></tr>`;
+    rows += `<tr class="tot-row"><td>Real variance (after rounding)</td><td style="color:${real<-0.004?'var(--red)':'var(--green)'}">${fmtSigned$(real)}</td></tr>`;
   }
   if (tr) tr.innerHTML = rows;
 }
@@ -2133,6 +2166,7 @@ function setRecon(key,v){
   if (v !== "" && parseFloat(v) < 0) { showToast("Amounts can't be negative"); v = ""; const i=document.getElementById("rc-"+key); if(i) i.value=""; }
   const before = parseFloat(CASH_RECON[key])||0;
   CASH_RECON[key] = v; render();
+  if (key === "tips" && reconTips() > reconNum("cash") + 0.004) showToast("Tips are more than the cash entered — check the cash count");
   const amount = parseFloat(v)||0;
   const fp = new firebase.firestore.FieldPath("cashRecon", key);
   liveDoc().update(fp, amount).catch(()=>{ showToast("Sync failed — check connection"); });
@@ -2142,7 +2176,7 @@ function setRecon(key,v){
   _reconLogTimers[key].t = setTimeout(() => {
     const from = _reconLogTimers[key].from; delete _reconLogTimers[key];
     if (Math.abs(from - amount) > 0.004) {
-      const lbl = {cash:"Cash",visa:"Visa",mastercard:"Mastercard",amex:"Amex",debit:"Debit",roomCharge:"Room charge"}[key] || key;
+      const lbl = RECON_LABELS[key] || key;
       logActivity(`Cash bar — ${lbl} changed ${fmt$(from)} → ${fmt$(amount)}`);
     }
   }, 1500);
@@ -2403,7 +2437,7 @@ function downloadPDF() {
 
       // Bill numbers
       // Same numbers as the on-screen receipt — both come from billNumbers()
-      const collectedPDF = Object.values(CASH_RECON).reduce((s,v)=>s+Math.max(0,parseFloat(v)||0),0);
+      const collectedPDF = reconCollected();
       const BP = billNumbers(grandTotal, collectedPDF);
 
       doc.setFontSize(10); doc.setFont("helvetica","bold"); doc.setTextColor(35,32,26);
@@ -2417,8 +2451,8 @@ function downloadPDF() {
       };
 
       if (BAR_TYPE === "cash") {
-        const reconLabels = {cash:"Cash",visa:"Visa",mastercard:"Mastercard",amex:"Amex",debit:"Debit",roomCharge:"Room charge"};
-        const cashLines = Object.keys(CASH_RECON).filter(k=>parseFloat(CASH_RECON[k])>0);
+        const reconLabels = RECON_LABELS;
+        const cashLines = RECON_PAY_KEYS.filter(k=>reconNum(k)>0);
         billBody.push(
           ["Consumption value (pre-tax)", fmt$(BP.sub)],
           ["HST / Tax (14%)", fmt$(BP.tax)],
@@ -2426,17 +2460,22 @@ function downloadPDF() {
           ["— Cash bar payments —", ""]
         );
         if (cashLines.length > 0) {
-          cashLines.forEach(k => billBody.push(["  " + reconLabels[k], fmt$(parseFloat(CASH_RECON[k]))]));
+          cashLines.forEach(k => billBody.push(["  " + reconLabels[k], fmt$(reconNum(k))]));
         } else {
           billBody.push(["  No payments entered", "—"]);
         }
+        if (reconTips() > 0) billBody.push(["  Less: cash tips in till (paid to bartender)", "-" + fmt$(reconTips())]);
         const cashVariance = BP.variance;
+        const allowPDF = roundingAllowance();
+        const realPDF  = r2(cashVariance + allowPDF);
         doc.autoTable({
           startY: curY,
           body: billBody,
           foot: [
-            ["Total collected", fmt$(BP.collected)],
-            ["Variance", fmtSigned$(cashVariance, "-")]
+            [reconTips()>0 ? "Total collected (excl. tips)" : "Total collected", fmt$(BP.collected)],
+            ["Variance", fmtSigned$(cashVariance, "-")],
+            ["Rounding up to whole oz/glasses (incl. HST)", "+" + fmt$(allowPDF)],
+            ["Real variance (after rounding)", fmtSigned$(realPDF, "-")]
           ],
           theme: "grid",
           styles: {fontSize:8.5, cellPadding:{top:4,bottom:4,left:5,right:5}, font:"helvetica", textColor:[60,60,60]},
@@ -2471,12 +2510,13 @@ function downloadPDF() {
         );
         if (TICKET_TOTAL > 0) billBody.push(["Host bar tickets received", String(TICKET_TOTAL)]);
         if (BAR_TYPE === "both") {
-          const reconLabels = {cash:"Cash",visa:"Visa",mastercard:"Mastercard",amex:"Amex",debit:"Debit",roomCharge:"Room charge"};
-          const cashLines = Object.keys(CASH_RECON).filter(k=>parseFloat(CASH_RECON[k])>0);
+          const reconLabels = RECON_LABELS;
+          const cashLines = RECON_PAY_KEYS.filter(k=>reconNum(k)>0);
           if (cashLines.length > 0) {
             billBody.push(["— Cash bar payments —", ""]);
-            cashLines.forEach(k => billBody.push(["  " + reconLabels[k], fmt$(parseFloat(CASH_RECON[k]))]));
-            billBody.push(["  Total cash collected (incl. HST)", fmt$(BP.collected)]);
+            cashLines.forEach(k => billBody.push(["  " + reconLabels[k], fmt$(reconNum(k))]));
+            if (reconTips() > 0) billBody.push(["  Less: cash tips in till (paid to bartender)", "-" + fmt$(reconTips())]);
+            billBody.push(["  Total cash bar collected (incl. HST" + (reconTips()>0?", excl. tips":"") + ")", fmt$(BP.collected)]);
           }
         }
         doc.autoTable({
