@@ -1288,7 +1288,8 @@ function buildSidebar() {
   let mgrNav = "";
   if (isManagerRole()) {
     mgrNav = `<div class="sidebar-item" id="nav-activity" onclick="goPage('activity')">${IC.tkt} Activity log</div>
-    <div class="sidebar-item" id="nav-accounts" onclick="goPage('accounts')">${IC.sum} Staff accounts</div>`;
+    <div class="sidebar-item" id="nav-accounts" onclick="goPage('accounts')">${IC.sum} Staff accounts</div>
+    <a class="sidebar-item" href="/pos/" target="_blank" rel="noopener" style="text-decoration:none">${IC.sum} Bar POS ↗</a>`;
   }
   sg.innerHTML = `<div class="sidebar-label">Overview</div>
     <div class="sidebar-item" id="nav-tickets" onclick="goPage('tickets')">${IC.tkt} ${ticketsLabel}</div>
@@ -1501,7 +1502,8 @@ function buildMobileNav() {
   inner.innerHTML = allNavItems.map(item=>`
     <div class="mobile-nav-tab" id="mnav-${item.id}" onclick="goPage('${item.id}')">
       <span>${item.label}</span>
-    </div>`).join("");
+    </div>`).join("")
+    + (isManagerRole() ? `<a class="mobile-nav-tab" href="/pos/" target="_blank" rel="noopener" style="text-decoration:none"><span>Bar POS ↗</span></a>` : "");
 }
 
 function openMobileMenu() { document.getElementById("mobileMenu").classList.add("open"); }
