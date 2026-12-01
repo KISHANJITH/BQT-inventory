@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3b1f3a">
+<title>Banquet Bar POS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#141018);--panel:light-dark(#f4f1f5,#1f1a24);--ink:light-dark(#1d1621,#f1ecf3);
+ --mute:light-dark(#6b6070,#a99eae);--line:light-dark(#e2dce5,#332b39);--band:#3b1f3a;--bandInk:#fbf5fb;
+ --key:light-dark(#ffffff,#2a2330);--go:#00897b;--goInk:#fff;--warn:#c62828;--accent:#e0a3d9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input,select,textarea{min-height:44px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+.num,.big{font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+header{background:var(--band);color:var(--bandInk);padding:10px max(2vw,12px);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header h1{font:600 24px/1.05 "Barlow Condensed",sans-serif;margin:0}
+header .ev{opacity:.85;font-size:14px;flex:1 1 200px}
+header select{background:transparent;color:var(--bandInk);border-color:#ffffff55;max-width:280px}
+header select option{color:#000}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;color:var(--bandInk);padding:0 14px;font-weight:600}
+nav button[aria-current=true]{background:var(--bandInk);color:var(--band)}
+.demo{background:#e0a100;color:#000;font-size:13px;padding:4px max(2vw,12px)}
+main{padding:12px max(2vw,12px)}
+.sell{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,390px);gap:14px;align-items:start}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.cats button{flex:none;background:var(--panel);padding:0 16px;font-weight:600}
+.cats button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.keys button{background:var(--key);border:1px solid var(--line);min-height:88px;padding:10px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 2px 0 var(--line)}
+.keys button:active{transform:translateY(2px);box-shadow:none}
+.keys b{font-weight:600;font-size:16px;line-height:1.2}
+.keys .num{font-size:22px;color:var(--mute)}
+.ticket{background:var(--panel);border-radius:14px;padding:14px;position:sticky;top:10px}
+.ticket h2{margin:0;font:600 22px/1.1 "Barlow Condensed",sans-serif}
+.lines{max-height:36vh;overflow:auto;margin:6px -4px 0}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px dashed var(--line)}
+.ln .q{display:flex;align-items:center;gap:4px}
+.ln .q button{min-height:36px;min-width:36px;background:var(--key);border:1px solid var(--line);font-weight:700}
+.ln .num{font-size:20px;text-align:right;min-width:64px}
+.empty{color:var(--mute);padding:24px 0;text-align:center}
+.tot{margin-top:8px;font-size:14px;color:var(--mute)}
+.tot div{display:flex;justify-content:space-between}
+.grand{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 10px}
+.grand .big{font-size:clamp(40px,6vw,56px);font-weight:700;line-height:1}
+.tenders{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tenders button{min-height:58px;font-weight:600;font-size:17px;background:var(--key);border:1px solid var(--line)}
+.tenders .cash{grid-column:1/-1;background:var(--go);color:var(--goInk);border:0;font-size:20px}
+.tenders .host{grid-column:1/-1;background:var(--band);color:var(--bandInk);border:0}
+.tenders button:disabled{opacity:.4;cursor:not-allowed}
+.meter{margin-top:12px;font-size:14px}.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%}
+.ghost{background:transparent;color:var(--mute);text-decoration:underline;padding:0 6px}
+.card{background:var(--panel);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font:600 26px/1.05 "Barlow Condensed",sans-serif}
+.card h3{margin:16px 0 6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+label{display:block;font-size:14px;color:var(--mute)}
+label input,label select{margin-top:4px;color:var(--ink)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}tbody th{font-size:16px;color:var(--ink);font-weight:700}
+td.r,th.r{text-align:right}
+tr.void td{color:var(--mute)}tr.void td.amt{text-decoration:line-through}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--bg)}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);font-size:13px;white-space:nowrap}
+.pill.open{border-color:#e0a100}.pill.void{border-color:var(--warn);color:var(--warn)}
+.btn{background:var(--ink);color:var(--bg);padding:0 18px;font-weight:600}
+.btn.go{background:var(--go);color:var(--goInk)}
+.btn.warn{background:var(--warn);color:#fff}
+.btn.lite{background:var(--key);color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi span{font-size:13px;color:var(--mute)}.kpi .big{font-size:32px;font-weight:700;display:block}
+.flag{background:var(--bg);border:1px solid var(--warn);color:var(--warn);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600}
+.over{color:var(--go)}.short{color:var(--warn)}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mute)}
+.tabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.tabs button{background:var(--key);border:1px solid var(--line);padding:12px;text-align:left;min-height:96px;display:flex;flex-direction:column;gap:4px}
+.tabs .num{font-size:26px;font-weight:700}
+.lock{max-width:520px;margin:4vh auto;text-align:center}
+.who{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:16px 0}
+.who button{background:var(--panel);min-height:72px;font-weight:600;font-size:18px}
+.dots{display:flex;gap:14px;justify-content:center;margin:16px 0}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink)}.dots i.f{background:var(--ink)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:320px;margin:0 auto}
+.pad button{min-height:68px;font:600 30px "Barlow Condensed",sans-serif;background:var(--panel)}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:90vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.dlg{padding:18px}
+.dlg h3{margin:0 0 4px;font:600 26px "Barlow Condensed",sans-serif}
+.due{font-size:clamp(48px,12vw,72px);font-weight:700;line-height:1;margin:6px 0 12px}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.quick button{background:var(--key);border:1px solid var(--line);min-height:56px;font:600 22px "Barlow Condensed",sans-serif}
+.change{background:var(--panel);border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:baseline;margin:10px 0}
+.change .big{font-size:44px;font-weight:700}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:760px){.sell{grid-template-columns:minmax(0,1fr)}.ticket{position:static}.keys{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.keys button{min-height:76px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+@media print{header,nav,.demo,.noprint{display:none!important}body{background:#fff;color:#000}.card{background:#fff}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="demo" class="demo" hidden>Demo mode — data stays in this browser. Add your Firebase config in config.js to share across devices.</div>
+<header>
+ <h1>Banquet Bar POS</h1>
+ <div class="ev" id="evLabel"></div>
+ <nav id="nav"></nav>
+</header>
+<main id="main"><p class="empty">Loading…</p></main>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+import {CONFIG} from './config.js';
+const GS='https://www.gstatic.com/firebasejs/10.14.1/';
+
+// ================= data layer =================
+async function makeStore(){
+ if(!CONFIG.firebase)return localStore();
+ const [{initializeApp},fs,au]=await Promise.all([import(GS+'firebase-app.js'),import(GS+'firebase-firestore.js'),import(GS+'firebase-auth.js')]);
+ const app=initializeApp(CONFIG.firebase,'banquet-pos');
+ const db=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})});
+ const auth=au.getAuth(app);
+ const clean=o=>JSON.parse(JSON.stringify(o));
+ const ref=(k,id,eid)=>k==='settings'?fs.doc(db,'pos','settings'):k==='servers'?fs.doc(db,'posServers',id):k==='events'?fs.doc(db,'posEvents',id):fs.doc(db,'posEvents',eid,'cheques',id);
+ const col=(k,eid)=>k==='servers'?fs.collection(db,'posServers'):k==='events'?fs.collection(db,'posEvents'):fs.collection(db,'posEvents',eid,'cheques');
+ const err=e=>{console.error(e);toast('Sync error: '+(e.code||e.message))};
+ return{mode:'firebase',
+  onAuth:cb=>au.onAuthStateChanged(auth,cb),
+  // Sign in with a bqt tracker username: same lookup the tracker uses (usernames/{name} → authEmail)
+  async signIn(u,pw){let email=u.trim();
+   if(!email.includes('@')){const s=await fs.getDoc(fs.doc(db,'usernames',email.toLowerCase().replace(/[^a-z0-9._-]/g,'')));
+    if(!s.exists())throw Object.assign(new Error('No tracker account with that username'),{code:'auth/user-not-found'});email=s.data().authEmail}
+   return au.signInWithEmailAndPassword(auth,email,pw)},
+  signOut:()=>au.signOut(auth),
+  sub(k,cb,eid){
+   if(k==='settings')return fs.onSnapshot(ref(k),s=>cb(s.exists()?s.data():null),err);
+   return fs.onSnapshot(col(k,eid),q=>cb(q.docs.map(d=>({...d.data(),id:d.id}))),err);
+  },
+  put:(k,id,data,eid)=>fs.setDoc(ref(k,id,eid),clean(data)).catch(err),
+  patch:(k,id,p,eid)=>fs.updateDoc(ref(k,id,eid),clean(p)).catch(err),
+  // Bug 1 fix: each tap is its own array entry, merged server-side, so two devices never overwrite each other
+  add:(eid,id,entry)=>fs.updateDoc(ref('cheques',id,eid),{adds:fs.arrayUnion(clean(entry)),updatedAt:Date.now()}).catch(err),
+  // Bug 2 fix: close a tab only if the server still says it's open
+  async closeTab(eid,id,build){
+   const r=ref('cheques',id,eid),gone=c=>Object.assign(new Error('closed'),{code:'already-closed',cheque:c});
+   if(navigator.onLine){try{return await fs.runTransaction(db,async t=>{const s=await t.get(r);const c={...s.data(),id};if(c.status!=='open')throw gone(c);const out=clean(build(c));t.set(r,out);return out})}
+    catch(e){if(e.code==='already-closed'||e.code==='changed')throw e;console.warn('transaction failed, closing from cache',e)}}
+   const s=await fs.getDocFromCache(r);const c={...s.data(),id};if(c.status!=='open')throw gone(c);
+   const out=clean(build(c));fs.setDoc(r,out).catch(e=>rejected(out,e));return out;
+  },
+  del:(k,id)=>fs.deleteDoc(ref(k,id)).catch(err)};
+}
+function localStore(){
+ const K='bqtpos2.demo';let d;
+ const read=()=>{try{d=JSON.parse(localStorage.getItem(K))}catch(e){}d=d||{settings:null,servers:{},events:{},cheques:{}}};read();
+ const subs=new Set(),emit=()=>subs.forEach(f=>f());
+ const write=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}emit()};
+ addEventListener('storage',e=>{if(e.key===K){read();emit()}});
+ const get=(k,eid)=>k==='settings'?d.settings:k==='cheques'?Object.values(d.cheques[eid]||{}):Object.values(d[k]);
+ return{mode:'demo',onAuth(cb){setTimeout(()=>cb({email:'demo'}));return()=>{}},signIn:async()=>{},signOut:async()=>{},
+  sub(k,cb,eid){const f=()=>cb(structuredClone(get(k,eid)));subs.add(f);setTimeout(f);return()=>subs.delete(f)},
+  async put(k,id,data,eid){read();data=structuredClone(data);if(k==='settings')d.settings=data;else if(k==='cheques')(d.cheques[eid]??={})[id]=data;else d[k][id]=data;write()},
+  async del(k,id){read();delete d[k][id];write()},
+  async patch(k,id,p,eid){read();const o=k==='cheques'?d.cheques[eid][id]:d[k][id];Object.assign(o,structuredClone(p));write()},
+  async add(eid,id,entry){read();const c=d.cheques[eid][id];if(c.status!=='open')return;(c.adds??=[]).push(structuredClone(entry));c.updatedAt=Date.now();write()},
+  async closeTab(eid,id,build){read();const c=d.cheques[eid][id];if(c.status!=='open')throw Object.assign(new Error('closed'),{code:'already-closed',cheque:structuredClone(c)});const out=structuredClone(build(structuredClone(c)));d.cheques[eid][id]=out;write();return out}};
+}
+
+// ================= helpers =================
+const TENDERS=['Cash','Debit','Visa','Mastercard','Amex','Host'];
+const PAID=['Cash','Debit','Visa','Mastercard','Amex'];
+const ROOMS=['Birch','Maple','Pine','Spruce','Oak','Birch-Maple-Pine','Other'];
+const MENU=[
+ ['House wine glass','Wine',1250],['House wine bottle','Wine',3800],['Premium wine glass','Wine',1450],['Premium wine bottle','Wine',4200],
+ ['Domestic beer','Beer',750],['Imported beer','Beer',850],['Cooler','Beer',900],
+ ['House liquor','Liquor',1100],['Premium liquor','Liquor',1300],['Deluxe liquor','Liquor',1500],['Liqueur','Liquor',1100],
+ ['Cocktail','Cocktails',1300],
+ ['Non-alcoholic beer','Non-alc',700],['Soda / water / juice','Non-alc',500],['Perrier / Pellegrino','Non-alc',700]
+].map(([name,cat,price],i)=>({id:'m'+i,name,cat,price}));
+const DEF={taxRate:14,taxIncl:false,items:MENU};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=(s,r=document)=>r.querySelector(s);
+const money=c=>(c<0?'-':'')+'$'+(Math.abs(c||0)/100).toFixed(2);
+const toCents=v=>{const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isFinite(n)?Math.round(n*100):0};
+const today=()=>new Date().toLocaleDateString('en-CA');
+const tm=ts=>ts?new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+// tab lines are rebuilt from the list of taps (+1 / -1)
+function linesOf(c){if(!c.adds||(c.status!=='open'&&c.lines))return c.lines||[];const m=new Map();for(const a of c.adds){const k=a.item+'|'+a.price,l=m.get(k)||{id:a.item,name:a.name,price:a.price,qty:0};l.qty+=a.d;m.set(k,l)}return[...m.values()].filter(l=>l.qty>0)}
+// Bug 3 fix: cheque numbers are per server (JS-1, JS-2…) so two devices can't hand out the same number
+const lbl=c=>c?.code?`${c.code}-${c.seq}`:'#'+(c?.no??'');
+const initials=n=>(String(n).trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2)||'X').toUpperCase();
+const codeOf=s=>s.code||initials(s.name);
+function uniqueCode(name){const base=initials(name);let c=base,i=2;while((servers||[]).some(s=>codeOf(s)===c))c=base+i++;return c}
+const nextSeq=code=>cheques.reduce((m,c)=>c.code===code?Math.max(m,c.seq||0):m,0)+1;
+async function hash(pin,salt){const b=new TextEncoder().encode(salt+':'+pin);const h=await crypto.subtle.digest('SHA-256',b);return[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+function calc(lines,cfg=S()){
+ const r=cfg.taxRate/100,gross=lines.reduce((a,l)=>a+l.price*l.qty,0);
+ if(cfg.taxIncl){const tax=Math.round(gross-gross/(1+r));return{sub:gross-tax,tax,total:gross}}
+ const tax=Math.round(gross*r);return{sub:gross,tax,total:gross+tax};
+}
+function summary(list,ev){
+ const closed=list.filter(c=>c.status==='closed'),voids=list.filter(c=>c.status==='void'&&c.lines?.length),open=list.filter(c=>c.status==='open');
+ const by={};TENDERS.forEach(t=>by[t]={n:0,amt:0,tip:0});
+ const srv={};let sub=0,tax=0,total=0,tips=0;const items={};
+ closed.forEach(c=>{by[c.tender].n++;by[c.tender].amt+=c.total;by[c.tender].tip+=c.tip||0;sub+=c.sub;tax+=c.tax;total+=c.total;tips+=c.tip||0;
+  const s=srv[c.closedBy]??={id:c.closedBy,name:c.closedByName,n:0,total:0,cash:0,card:0,host:0,tips:0};
+  s.n++;s.total+=c.total;s.tips+=c.tip||0;if(c.tender==='Cash')s.cash+=c.total;else if(c.tender==='Host')s.host+=c.total;else s.card+=c.total;
+  c.lines.forEach(l=>{const k=items[l.name]??={qty:0,amt:0};k.qty+=l.qty;k.amt+=l.price*l.qty})});
+ const host=closed.filter(c=>c.tender==='Host');
+ const hostSub=host.reduce((a,c)=>a+c.sub,0),hostTax=host.reduce((a,c)=>a+c.tax,0);
+ return{closed,voids,open,by,srv:Object.values(srv),sub,tax,total,tips,items,hostSub,hostTax,paidSub:sub-hostSub};
+}
+
+// ================= state =================
+let store,authUser=null,settings=null,servers=null,events=[],cheques=[],unsubCh=null,chEid=null;
+let me=null,view='bar',cat=null,tk=null,repEid=null;
+let eventId=lsGet('bqtpos2.event');
+const S=()=>({...DEF,...(settings||{})});
+const isMgr=()=>me?.role==='manager';
+const openEvents=()=>events.filter(e=>e.status==='open').sort((a,b)=>b.createdAt-a.createdAt);
+const curEvent=()=>{const o=openEvents();return o.find(e=>e.id===eventId)||(o.length===1?o[0]:null)};
+const newTicket=()=>({id:null,kind:'quick',guest:'',lines:[],status:'open'});
+tk=newTicket();
+
+function watchCheques(eid){
+ if(eid===chEid)return;unsubCh&&unsubCh();cheques=[];chEid=eid;
+ if(!eid){unsubCh=null;return}
+ unsubCh=store.sub('cheques',list=>{cheques=list;
+  if(tk.id){const live=list.find(c=>c.id===tk.id);
+   if(live&&live.status!=='open'){if(!closing)toast(`${lbl(live)} was ${live.status==='void'?'voided':'closed by '+(live.closedByName||'someone')} on another device`);tk=newTicket()}
+   else if(live)tk={...live,lines:linesOf(live)}}
+  schedule()},eid);
+}
+let closing=false;
+function tabAdd(it,d){const e={id:uid(),item:it.id,name:it.name,price:it.price,d,by:me.name,at:Date.now()};(tk.adds??=[]).push(e);tk.lines=linesOf(tk);store.add(curEvent().id,tk.id,e)}
+function rejected(c,e){console.error(e);openDlg(`<h3 class="short">${esc(lbl(c))} did not save</h3><p>The database refused this close (${esc(e.code||e.message)}). It was most likely already closed on another device. <b>Check this payment with a manager before the guest leaves.</b></p><div class="row"><button class="btn" id="no">OK</button></div>`,b=>b.querySelector('#no').onclick=closeDlg)}
+
+// ================= UI plumbing =================
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
+const dlg=$('#dlg');
+function openDlg(html,bind){$('#dlgBody').innerHTML=html;bind&&bind($('#dlgBody'));if(!dlg.open)dlg.showModal()}
+const closeDlg=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg()});
+function confirmDlg(title,msg,ok,cls,fn,withReason){
+ openDlg(`<h3>${esc(title)}</h3><p>${esc(msg)}</p>${withReason?'<label>Reason<input id="rsn" placeholder="e.g. rung in error"></label>':''}<div class="row" style="margin-top:12px"><button class="btn ${cls}" id="ok">${esc(ok)}</button><button class="btn lite" id="no">Cancel</button></div>`,b=>{
+  b.querySelector('#ok').onclick=()=>{const r=b.querySelector('#rsn')?.value.trim();if(withReason&&!r){b.querySelector('#rsn').focus();return}closeDlg();fn(r)};b.querySelector('#no').onclick=closeDlg})}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied')}catch(e){openDlg(`<h3>Copy this</h3><textarea style="width:100%;height:260px;font:13px monospace">${esc(text)}</textarea><div class="row"><button class="btn lite" id="no">Close</button></div>`,b=>{b.querySelector('#no').onclick=closeDlg;b.querySelector('textarea').select()})}}
+function download(name,text){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Downloading '+name)}catch(e){copy(text)}}
+
+// ================= render =================
+function render(){
+ if(dlg.open&&dlg.dataset.keep)return;
+ const m=$('#main'),nav=$('#nav'),ev=curEvent();
+ if(store.mode==='firebase'&&!authUser){nav.innerHTML='';$('#evLabel').textContent='';m.innerHTML=vDevice();bindDevice(m);return}
+ if(servers===null){m.innerHTML='<p class="empty">Loading…</p>';return}
+ if(!servers.length){nav.innerHTML='';m.innerHTML=vBootstrap();bindBootstrap(m);return}
+ if(!me){nav.innerHTML='';$('#evLabel').textContent='';m.innerHTML=vLock();bindLock(m);return}
+ watchCheques(ev?.id||null);
+ const o=openEvents();
+ $('#evLabel').innerHTML=o.length>1?`<select id="evSel" aria-label="Event">${o.map(e=>`<option value="${esc(e.id)}" ${e.id===ev?.id?'selected':''}>${esc(e.name)} · ${esc(e.room)}</option>`).join('')}${ev?'':'<option selected disabled>Pick event</option>'}</select> · ${esc(me.name)}`:ev?`${esc(ev.name)} · ${esc(ev.room)} · ${esc(ev.date)} · ${esc(me.name)}`:`No bar open · ${esc(me.name)}`;
+ const sel=$('#evSel');if(sel)sel.onchange=()=>{eventId=sel.value;lsSet('bqtpos2.event',eventId);tk=newTicket();render()};
+ const nOpen=cheques.filter(c=>c.status==='open').length;
+ const tabsV=[['bar','Bar'],['tabs',`Open tabs${nOpen?` (${nOpen})`:''}`],['shift','My shift']].concat(isMgr()?[['reports','Reports'],['setup','Setup']]:[]);
+ if(!tabsV.some(t=>t[0]===view))view='bar';
+ nav.innerHTML=tabsV.map(([v,l])=>`<button data-v="${v}" aria-current="${v===view}">${l}</button>`).join('')+'<button data-lock>Lock</button>';
+ nav.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.lock!==undefined){me=null;tk=newTicket();view='bar';render();return}view=b.dataset.v;render()};
+ if((view==='bar'||view==='tabs'||view==='shift')&&!ev){m.innerHTML=`<div class="card"><h2>No bar is open</h2><p>${isMgr()?'Open an event under Setup to start ringing.':'Ask the manager to open the event.'}</p>${o.length>1?'<p>Pick the event at the top.</p>':''}</div>`;return}
+ ({bar:vBar,tabs:vTabs,shift:vShift,reports:vReports,setup:vSetup})[view](m,ev);
+}
+
+// ----- device sign-in (Firebase) -----
+function vDevice(){return`<div class="lock card"><h2>Set up this device</h2><p class="note">Sign this phone or tablet in once with a banquet tracker login. It stays signed in.</p>
+ <label>Tracker username<input id="em" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label style="margin-top:8px">Password<input id="pw" type="password" autocomplete="current-password"></label>
+ <div class="row" style="margin-top:12px;justify-content:center"><button class="btn go" id="go">Sign in device</button></div><p class="note" id="msg"></p></div>`}
+function bindDevice(m){m.querySelector('#go').onclick=async()=>{const msg=m.querySelector('#msg');msg.textContent='Signing in…';
+ try{await store.signIn(m.querySelector('#em').value.trim(),m.querySelector('#pw').value)}catch(e){msg.textContent=/user-not-found|invalid-credential|wrong-password|invalid-email/.test(e.code||'')?'Wrong username or password.':'Sign-in failed: '+(e.code||e.message)}}}
+
+// ----- first run -----
+function vBootstrap(){return`<div class="lock card"><h2>Create the manager</h2><p class="note">First run. This person can open events, add servers and see reports.</p>
+ <label>Name<input id="nm" value="Kish"></label><label style="margin-top:8px">4-digit PIN<input id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*"></label>
+ <div class="row" style="margin-top:12px;justify-content:center"><button class="btn go" id="go">Create manager</button></div></div>`}
+function bindBootstrap(m){m.querySelector('#go').onclick=async()=>{const name=m.querySelector('#nm').value.trim(),pin=m.querySelector('#pin').value.trim();
+ if(!name||!/^\d{4}$/.test(pin)){toast('Name and a 4-digit PIN');return}
+ const id=uid(),salt=uid();await store.put('servers',id,{id,name,code:initials(name),role:'manager',active:true,salt,pinHash:await hash(pin,salt),createdAt:Date.now()});
+ if(!settings)store.put('settings','x',{...DEF})}}
+
+// ----- PIN lock -----
+let pick=null,entered='',fails=0,lockUntil=0;
+function vLock(){const act=servers.filter(s=>s.active).sort((a,b)=>a.name.localeCompare(b.name));
+ if(!pick)return`<div class="lock"><h2 style="font:600 32px 'Barlow Condensed'">Who's ringing?</h2><div class="who">${act.map(s=>`<button data-s="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div></div>`;
+ return`<div class="lock"><h2 style="font:600 32px 'Barlow Condensed';margin-bottom:0">${esc(pick.name)}</h2><p class="note">Enter your PIN</p><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<entered.length?'f':''}"></i>`).join('')}</div>
+ <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button data-k="back" aria-label="Back">⌫</button><button data-k="0">0</button><button data-k="x" aria-label="Cancel">✕</button></div></div>`}
+function bindLock(m){
+ m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{pick=servers.find(s=>s.id===b.dataset.s);entered='';render()});
+ m.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{const k=b.dataset.k;
+  if(k==='x'){pick=null;entered='';render();return}if(k==='back'){entered=entered.slice(0,-1);render();return}
+  if(Date.now()<lockUntil){toast('Too many tries — wait 30s');return}
+  entered+=k;if(entered.length<4){render();return}
+  const ok=(await hash(entered,pick.salt))===pick.pinHash;entered='';
+  if(ok){me=pick;pick=null;fails=0;view='bar';render()}else{if(++fails>=5){lockUntil=Date.now()+30000;fails=0}toast('Wrong PIN');render()}});
+}
+
+// ----- bar -----
+function vBar(m,ev){
+ const items=S().items,cats=[...new Set(items.map(i=>i.cat))];if(!cats.includes(cat))cat=cats[0];
+ const c=calc(tk.lines),n=tk.lines.reduce((a,l)=>a+l.qty,0),has=tk.lines.length>0;
+ m.innerHTML=`<div class="sell"><section>
+  <div class="cats" role="toolbar">${cats.map(x=>`<button data-cat="${esc(x)}" aria-pressed="${x===cat}">${esc(x)}</button>`).join('')}</div>
+  <div class="keys">${items.filter(i=>i.cat===cat).map(i=>`<button data-add="${esc(i.id)}"><b>${esc(i.name)}</b><span class="num">${money(i.price)}</span></button>`).join('')}</div>
+ </section>
+ <aside class="ticket" aria-label="Current cheque">
+  <div class="row" style="justify-content:space-between"><h2>${tk.id?`Tab ${esc(lbl(tk))} · ${esc(tk.guest)}`:'Quick sale'}${n?` <span class="note">${n} item${n>1?'s':''}</span>`:''}</h2>
+   <span class="row">${tk.id?'<button class="ghost" id="newq">New sale</button>':`<button class="ghost" id="mktab">${has?'Save as tab':'Start tab'}</button>`}${!tk.id&&has?'<button class="ghost" id="clr">Clear</button>':''}</span></div>
+  ${tk.id?`<p class="note" style="margin:2px 0 0">Opened ${tm(tk.openedAt)} by ${esc(tk.serverName)} · saves automatically</p>`:''}
+  <div class="lines">${has?tk.lines.map((l,i)=>`<div class="ln"><span>${esc(l.name)}</span><span class="q"><button data-dec="${i}" aria-label="Less">−</button><span class="num" style="min-width:24px;text-align:center;font-size:20px">${l.qty}</span><button data-inc="${i}" aria-label="More">+</button></span><span class="num">${money(l.price*l.qty)}</span></div>`).join(''):'<div class="empty">Tap a drink to start</div>'}</div>
+  <div class="tot"><div><span>Subtotal</span><span class="num">${money(c.sub)}</span></div><div><span>HST ${S().taxRate}%${S().taxIncl?' (incl.)':''}</span><span class="num">${money(c.tax)}</span></div></div>
+  <div class="grand"><span>Total</span><span class="big">${money(c.total)}</span></div>
+  <div class="tenders">${PAID.map(t=>`<button class="${t==='Cash'?'cash':''}" data-pay="${t}" ${has?'':'disabled'}>${t}</button>`).join('')}
+   ${ev.hostCap?`<button class="host" data-pay="Host" ${has?'':'disabled'}>Host bar</button>`:''}</div>
+  ${ev.hostCap?hostMeter(ev):''}
+  ${tk.id&&!has?'<p style="text-align:center"><button class="ghost" id="cancelTab">Cancel empty tab</button></p>':''}
+ </aside></div>`;
+ m.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;render()});
+ m.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const it=items.find(i=>i.id===b.dataset.add),l=tk.lines.find(x=>x.id===it.id);if(tk.id)tabAdd(it,1);else l?l.qty++:tk.lines.push({id:it.id,name:it.name,price:it.price,qty:1});render()});
+ m.querySelectorAll('[data-inc]').forEach(b=>b.onclick=()=>{const l=tk.lines[+b.dataset.inc];tk.id?tabAdd(l,1):l.qty++;render()});
+ m.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dec,l=tk.lines[i];if(tk.id)tabAdd(l,-1);else if(--l.qty<1)tk.lines.splice(i,1);render()});
+ const on=(id,f)=>{const el=m.querySelector(id);if(el)el.onclick=f};
+ on('#clr',()=>{tk=newTicket();render()});
+ on('#newq',()=>{tk=newTicket();render()});
+ on('#mktab',()=>openDlg(`<h3>Start a tab</h3><label>Guest name<input id="gn" placeholder="e.g. Sarah — blue dress"></label><div class="row" style="margin-top:12px"><button class="btn go" id="ok">Open tab</button><button class="btn lite" id="no">Cancel</button></div>`,b=>{
+  const gn=b.querySelector('#gn');setTimeout(()=>gn.focus());
+  b.querySelector('#ok').onclick=()=>{const g=gn.value.trim();if(!g){gn.focus();return}
+   const code=codeOf(me),now=Date.now(),adds=tk.lines.map(l=>({id:uid(),item:l.id,name:l.name,price:l.price,d:l.qty,by:me.name,at:now}));
+   const c={id:uid(),code,seq:nextSeq(code),kind:'tab',guest:g,status:'open',serverId:me.id,serverName:me.name,openedAt:now,adds};
+   store.put('cheques',c.id,c,ev.id);tk={...c,lines:linesOf(c)};closeDlg();toast(`Tab ${lbl(c)} opened for ${g}`);render()};
+  b.querySelector('#no').onclick=closeDlg}));
+ on('#cancelTab',()=>{const id=tk.id;tk=newTicket();render();closing=true;
+  store.closeTab(ev.id,id,c=>{if(linesOf(c).length)throw Object.assign(new Error('changed'),{code:'changed'});return{...c,status:'void',voidedAt:Date.now(),voidBy:me.name,voidReason:'Empty tab cancelled'}})
+   .then(()=>toast('Tab cancelled')).catch(e=>toast(e.code==='changed'?'Someone added to that tab — it stays open':'Tab was already closed')).finally(()=>closing=false)});
+ m.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const t=b.dataset.pay;t==='Cash'?payCash(ev):t==='Host'?payHost(ev):payCard(ev,t)});
+}
+function hostMeter(ev){const used=summary(cheques).hostSub,cap=ev.hostCap,pct=Math.min(100,used/cap*100),left=cap-used;
+ return`<div class="meter"><div class="row" style="justify-content:space-between"><span>Host bar ${money(used)} of ${money(cap)}</span><b class="num ${left<=0?'short':''}">${left>0?money(left)+' left':'Cap reached — cash bar'}</b></div><div class="bar"><i style="width:${pct}%;background:${pct>=100?'var(--warn)':pct>=80?'#e0a100':'var(--go)'}"></i></div></div>`}
+
+function payCash(ev){
+ const c=calc(tk.lines),ctx={id:tk.id,total:c.total};let tendered=0;
+ const nx=[...new Set([c.total,Math.ceil(c.total/500)*500,Math.ceil(c.total/1000)*1000,Math.ceil(c.total/2000)*2000,5000,10000].filter(v=>v>=c.total))].sort((a,b)=>a-b).slice(0,6);
+ openDlg(`<h3>Cash</h3><div class="note">Amount due</div><div class="due num">${money(c.total)}</div>
+  <div class="quick">${nx.map(v=>`<button data-amt="${v}">${v===c.total?'Exact':money(v)}</button>`).join('')}</div>
+  <label>Cash received<input id="rcv" inputmode="decimal" placeholder="0.00"></label>
+  <div class="change"><span>Change due</span><span class="big num" id="chg">—</span></div>
+  <div class="row"><button class="btn go" id="ok" disabled>Close cheque</button><button class="btn lite" id="no">Cancel</button></div>`,b=>{
+  const upd=()=>{const ok=tendered>=c.total;b.querySelector('#chg').textContent=tendered?(ok?money(tendered-c.total):'Short '+money(c.total-tendered)):'—';b.querySelector('#ok').disabled=!ok};
+  b.querySelectorAll('[data-amt]').forEach(x=>x.onclick=()=>{tendered=+x.dataset.amt;b.querySelector('#rcv').value=(tendered/100).toFixed(2);upd()});
+  b.querySelector('#rcv').oninput=e=>{tendered=toCents(e.target.value);upd()};
+  b.querySelector('#ok').onclick=async e=>{e.target.disabled=true;if(await closeCheque(ev,'Cash',{tendered,change:tendered-c.total},ctx))toast('Change '+money(tendered-c.total))};
+  b.querySelector('#no').onclick=closeDlg});
+}
+function payCard(ev,t){
+ const c=calc(tk.lines),ctx={id:tk.id,total:c.total};let tip=0;
+ openDlg(`<h3>${t}</h3><div class="note">Run it on the card terminal</div><div class="due num">${money(c.total)}</div>
+  <label>Tip from the terminal slip (optional)<input id="tip" inputmode="decimal" placeholder="0.00"></label>
+  <p class="note">Only close once the terminal shows APPROVED. Never type card numbers here.</p>
+  <div class="row"><button class="btn go" id="ok">Approved — close cheque</button><button class="btn lite" id="no">Cancel</button></div>`,b=>{
+  b.querySelector('#tip').oninput=e=>tip=Math.max(0,toCents(e.target.value));
+  b.querySelector('#ok').onclick=async e=>{e.target.disabled=true;if(await closeCheque(ev,t,{tip},ctx))toast(t+' — cheque closed')};
+  b.querySelector('#no').onclick=closeDlg});
+}
+function payHost(ev){
+ const c=calc(tk.lines),ctx={id:tk.id,total:c.total},used=summary(cheques).hostSub,after=used+c.sub,over=after-ev.hostCap;
+ openDlg(`<h3>Host bar</h3><div class="note">Charge to the host's master bill</div><div class="due num">${money(c.total)}</div>
+  <p>Host spend ${money(used)} → <b>${money(after)}</b> of ${money(ev.hostCap)} cap (before HST).</p>
+  ${over>0?`<p class="short"><b>This goes ${money(over)} over the cap.</b> Switch the guest to cash, or get the host's OK.</p>`:''}
+  <div class="row"><button class="btn ${over>0?'warn':'go'}" id="ok">${over>0?'Charge host anyway':'Charge to host'}</button><button class="btn lite" id="no">Cancel</button></div>`,b=>{
+  b.querySelector('#ok').onclick=async e=>{e.target.disabled=true;if(await closeCheque(ev,'Host',{},ctx))toast(after>=ev.hostCap?'Host cap reached — cash bar from here':'Charged to host')};
+  b.querySelector('#no').onclick=closeDlg});
+}
+async function closeCheque(ev,tender,extra,ctx){
+ const now=Date.now(),cfg=S(),err=(code,x)=>Object.assign(new Error(code),{code},x);
+ const fin=(c,lines)=>{const t=calc(lines,cfg);if(!lines.length||t.total!==ctx.total)throw err('changed',{total:t.total});
+  return{...c,lines:lines.map(l=>({...l})),...t,taxRate:cfg.taxRate,taxIncl:cfg.taxIncl,status:'closed',tender,tendered:0,change:0,tip:0,...extra,closedAt:now,closedBy:me.id,closedByName:me.name,updatedAt:now}};
+ try{
+  if(!ctx.id){
+   if(tk.id)throw err('changed',{total:0});
+   const code=codeOf(me),ch=fin({id:uid(),code,seq:nextSeq(code),kind:'quick',guest:'',serverId:me.id,serverName:me.name,openedAt:now},tk.lines);
+   cheques=[...cheques,ch];store.put('cheques',ch.id,ch,ev.id);
+  }else{
+   const live=cheques.find(c=>c.id===ctx.id);
+   if(!live||live.status!=='open')throw err('already-closed',{cheque:live||{}});
+   closing=true;
+   const ch=await store.closeTab(ev.id,ctx.id,c=>fin(c,linesOf(c)));
+   cheques=cheques.map(c=>c.id===ch.id?ch:c);
+  }
+  if(tk.id===ctx.id)tk=newTicket();closeDlg();render();return true;
+ }catch(e){
+  closeDlg();
+  if(e.code==='already-closed'){const c=e.cheque;if(tk.id===ctx.id)tk=newTicket();render();
+   openDlg(`<h3 class="short">Stop — don't take payment</h3><p>Tab ${esc(lbl(c))} ${esc(c.guest||'')} was already ${c.status==='void'?'voided':'closed'}${c.closedByName?` by ${esc(c.closedByName)} on ${esc(c.tender==='Host'?'host bar':c.tender)}`:''}.</p><div class="row"><button class="btn" id="no">OK</button></div>`,b=>b.querySelector('#no').onclick=closeDlg)}
+  else if(e.code==='changed'){render();toast(`The cheque changed — total is now ${money(e.total)}. Take payment again.`)}
+  else{console.error(e);toast('Could not close: '+(e.code||e.message))}
+  return false;
+ }finally{closing=false}
+}
+
+// ----- open tabs -----
+function vTabs(m){
+ const open=cheques.filter(c=>c.status==='open').sort((a,b)=>a.openedAt-b.openedAt);
+ m.innerHTML=`<div class="card"><h2>Open tabs</h2>${open.length?`<div class="tabs">${open.map(c=>`<button data-open="${esc(c.id)}"><span class="row" style="justify-content:space-between"><b>${esc(lbl(c))} ${esc(c.guest)}</b><span class="num">${money(calc(linesOf(c)).total)}</span></span><span class="note">${esc(c.serverName)} · opened ${tm(c.openedAt)} · ${linesOf(c).reduce((a,l)=>a+l.qty,0)} items</span></button>`).join('')}</div>`:'<p class="empty">No open tabs.</p>'}</div>`;
+ m.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const c=structuredClone(cheques.find(x=>x.id===b.dataset.open));tk={...c,lines:linesOf(c)};view='bar';render()});
+}
+
+// ----- cheque list + detail (shared by My shift and Reports) -----
+function chequeTable(list,showServer){
+ const rows=[...list].sort((a,b)=>(b.closedAt||b.voidedAt||b.openedAt)-(a.closedAt||a.voidedAt||a.openedAt));
+ return`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Closed</th>${showServer?'<th>Server</th>':''}<th>Guest</th><th>Items</th><th>Tender</th><th class="r">Total</th><th class="r">Tip</th></tr></thead><tbody>
+ ${rows.map(c=>`<tr class="click ${c.status==='void'?'void':''}" data-chq="${esc(c.id)}"><td class="num">${esc(lbl(c))}</td><td class="num">${tm(c.closedAt||c.voidedAt)||'—'}</td>${showServer?`<td>${esc(c.closedByName||c.serverName)}</td>`:''}<td>${esc(c.guest||'Quick sale')}</td><td>${linesOf(c).map(l=>`${l.qty}× ${esc(l.name)}`).join(', ')}</td><td>${c.status==='closed'?`<span class="pill">${esc(c.tender==='Host'?'Host bar':c.tender)}</span>`:`<span class="pill ${c.status}">${c.status==='open'?'Open':'Void'}</span>`}</td><td class="r num amt">${money(c.status==='open'?calc(linesOf(c)).total:c.total)}</td><td class="r num">${c.tip?money(c.tip):''}</td></tr>`).join('')||`<tr><td colspan="${showServer?8:7}" class="empty">No cheques yet.</td></tr>`}
+ </tbody></table></div>`;
+}
+function bindCheques(m,list,eid){m.querySelectorAll('[data-chq]').forEach(r=>r.onclick=()=>showCheque(list.find(c=>c.id===r.dataset.chq),eid))}
+function showCheque(c,eid){
+ const t=c.status==='open'?calc(linesOf(c)):c;
+ openDlg(`<h3>Cheque ${esc(lbl(c))}${c.guest?' · '+esc(c.guest):''}</h3>
+ <p class="note">Opened ${tm(c.openedAt)} by ${esc(c.serverName)}${c.closedAt?` · closed ${tm(c.closedAt)} by ${esc(c.closedByName)}`:''}</p>
+ <table><tbody>${linesOf(c).map(l=>`<tr><td>${l.qty}× ${esc(l.name)}</td><td class="r num">${money(l.price*l.qty)}</td></tr>`).join('')}
+ <tr><td>Subtotal</td><td class="r num">${money(t.sub)}</td></tr><tr><td>HST ${c.taxRate??S().taxRate}%</td><td class="r num">${money(t.tax)}</td></tr><tr><th>Total</th><th class="r num">${money(t.total)}</th></tr>
+ ${c.status==='closed'?`<tr><td>Paid</td><td class="r">${esc(c.tender==='Host'?'Host bar':c.tender)}${c.tender==='Cash'?` · got ${money(c.tendered)} · change ${money(c.change)}`:''}</td></tr>${c.tip?`<tr><td>Tip</td><td class="r num">${money(c.tip)}</td></tr>`:''}`:''}
+ ${c.status==='void'?`<tr><td colspan="2" class="short">Voided ${tm(c.voidedAt)} by ${esc(c.voidBy)}: ${esc(c.voidReason)}${c.tender?` (was ${esc(c.tender)})`:''}</td></tr>`:''}
+ </tbody></table>
+ <div class="row noprint" style="margin-top:12px">${isMgr()&&c.status==='closed'?'<button class="btn warn" id="vd">Void cheque</button>':''}<button class="btn lite" id="pr">Print</button><button class="btn lite" id="no">Close</button></div>`,b=>{
+  b.querySelector('#no').onclick=closeDlg;b.querySelector('#pr').onclick=()=>{try{window.print()}catch(e){}};
+  const vd=b.querySelector('#vd');if(vd)vd.onclick=()=>confirmDlg(`Void cheque ${lbl(c)}?`,`${money(c.total)} ${c.tender}. ${c.tender==='Cash'?'Return the cash.':c.tender==='Host'?'It comes off the host tab.':'Refund it on the card terminal too.'}`,'Void cheque','warn',reason=>{
+   store.patch('cheques',c.id,{status:'void',voidedAt:Date.now(),voidBy:me.name,voidReason:reason},eid);toast(`Cheque ${lbl(c)} voided`)},true)});
+}
+
+// ----- my shift -----
+function vShift(m,ev){
+ const mine=cheques.filter(c=>c.closedBy===me.id||(c.status==='open'&&c.serverId===me.id)),s=summary(mine);
+ m.innerHTML=`<div class="card"><h2>My shift · ${esc(me.name)}</h2>
+ <div class="kpis"><div class="kpi"><span>Cheques closed</span><b class="big num">${s.closed.length}</b></div><div class="kpi"><span>Sales</span><b class="big num">${money(s.total)}</b></div><div class="kpi"><span>Cash to hand in</span><b class="big num">${money(s.by.Cash.amt)}</b></div><div class="kpi"><span>Card tips</span><b class="big num">${money(s.tips)}</b></div></div>
+ ${s.open.length?`<div class="flag">You have ${s.open.length} open tab${s.open.length>1?'s':''} — close them before you check out.</div>`:''}
+ <table><thead><tr><th>Tender</th><th class="r">Count</th><th class="r">Sales</th><th class="r">Tips</th></tr></thead><tbody>${TENDERS.filter(t=>s.by[t].n).map(t=>`<tr><td>${t==='Host'?'Host bar':t}</td><td class="r num">${s.by[t].n}</td><td class="r num">${money(s.by[t].amt)}</td><td class="r num">${s.by[t].tip?money(s.by[t].tip):''}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Nothing closed yet.</td></tr>'}</tbody></table>
+ <h3>My cheques</h3>${chequeTable(mine,false)}</div>`;
+ bindCheques(m,mine,ev.id);
+}
+
+// ----- reports (manager) -----
+let repCheques=[],repUnsub=null,repSub=null;
+function vReports(m){
+ const all=[...events].sort((a,b)=>b.createdAt-a.createdAt);
+ if(!all.length){m.innerHTML='<div class="card"><h2>Reports</h2><p class="empty">No events yet.</p></div>';return}
+ if(!all.some(e=>e.id===repEid))repEid=(curEvent()||all[0]).id;
+ const ev=all.find(e=>e.id===repEid);
+ let list=ev.id===chEid?cheques:repCheques;
+ if(ev.id!==chEid&&repSub!==ev.id){repUnsub&&repUnsub();repSub=ev.id;repCheques=[];repUnsub=store.sub('cheques',l=>{repCheques=l;if(view==='reports')schedule()},ev.id);list=[]}
+ const s=summary(list),cfg=S(),counts=ev.counts||{};
+ m.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Report · ${esc(ev.name)}</h2>
+  <label style="min-width:260px">Event<select id="rep">${all.map(e=>`<option value="${esc(e.id)}" ${e.id===ev.id?'selected':''}>${esc(e.name)} · ${esc(e.date)}${e.status==='closed'?' (closed)':''}</option>`).join('')}</select></label></div>
+ <p class="note">${esc(ev.room)} · ${esc(ev.date)}${ev.beo?' · BEO '+esc(ev.beo):''}${ev.closedAt?' · closed '+new Date(ev.closedAt).toLocaleString():' · live — updates as servers close cheques'}</p>
+ <div class="kpis"><div class="kpi"><span>Gross sales</span><b class="big num">${money(s.total)}</b></div><div class="kpi"><span>Net of HST</span><b class="big num">${money(s.sub)}</b></div><div class="kpi"><span>HST collected</span><b class="big num">${money(s.tax)}</b></div><div class="kpi"><span>Card tips</span><b class="big num">${money(s.tips)}</b></div><div class="kpi"><span>Cheques closed</span><b class="big num">${s.closed.length}</b></div></div>
+ ${s.open.length?`<div class="flag">${s.open.length} tab${s.open.length>1?'s are':' is'} still open: ${s.open.map(c=>esc(lbl(c))+' '+esc(c.guest)).join(', ')}</div>`:''}
+ ${ev.hostCap||s.by.Host.n?`<div class="kpi" style="margin-bottom:10px"><span>Host bar → master bill</span><b class="num" style="font-size:22px;display:block">${money(s.hostSub)} + HST ${money(s.hostTax)} = ${money(s.hostSub+s.hostTax)}${ev.hostCap?` · cap ${money(ev.hostCap)}`:''}</b></div>`:''}
+ <div class="grid2"><div><h3>By tender</h3><table><thead><tr><th>Tender</th><th class="r">Count</th><th class="r">Sales</th><th class="r">Tips</th></tr></thead><tbody>
+  ${TENDERS.map(t=>`<tr><td>${t==='Host'?'Host bar':t}</td><td class="r num">${s.by[t].n}</td><td class="r num">${money(s.by[t].amt)}</td><td class="r num">${t==='Cash'||t==='Host'?'':money(s.by[t].tip)}</td></tr>`).join('')}
+  <tr><th>Total</th><th class="r num">${s.closed.length}</th><th class="r num">${money(s.total)}</th><th class="r num">${money(s.tips)}</th></tr></tbody></table>
+  <p class="note">${s.voids.length} voided cheque${s.voids.length===1?'':'s'} excluded${s.voids.length?': '+money(s.voids.reduce((a,c)=>a+(c.total||0),0)):''}.</p></div>
+ <div><h3>Server checkout</h3><div class="scroll"><table class="stack"><thead><tr><th>Server</th><th class="r">Chq</th><th class="r">Cash due</th><th class="r">Counted</th><th class="r">+/−</th><th class="r">Tips</th></tr></thead><tbody>
+  ${s.srv.map(v=>{const ct=counts[v.id],df=ct==null?null:ct-v.cash;return`<tr><td>${esc(v.name)}</td><td class="r num">${v.n}</td><td class="r num">${money(v.cash)}</td><td class="r"><input data-count="${esc(v.id)}" inputmode="decimal" style="max-width:110px;text-align:right" value="${ct==null?'':(ct/100).toFixed(2)}" placeholder="0.00" aria-label="Cash counted from ${esc(v.name)}" ${ev.status==='closed'?'disabled':''}></td><td class="r num ${df==null?'':df<0?'short':'over'}">${df==null?'—':(df>0?'+':'')+money(df)}</td><td class="r num">${money(v.tips)}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No cheques closed.</td></tr>'}
+ </tbody></table></div><p class="note">Cash due = cash cheques that server closed. Enter what they hand in.</p></div></div>
+ <h3>Items sold</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Sales</th></tr></thead><tbody>
+  ${Object.entries(s.items).sort((a,b)=>b[1].amt-a[1].amt).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r num">${v.qty}</td><td class="r num">${money(v.amt)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">Nothing sold yet.</td></tr>'}</tbody></table></div>
+ <h3>All cheques (${list.length})</h3><p class="note">Tap a cheque for the full detail${ev.status==='open'?' or to void it':''}.</p>${chequeTable(list,true)}
+ <div class="row noprint" style="margin-top:14px"><button class="btn" id="cpy">Copy summary</button><button class="btn lite" id="csv1">Cheques CSV</button><button class="btn lite" id="csv2">Line items CSV</button><button class="btn lite" id="pr">Print</button>${ev.status==='open'?'<button class="btn warn" id="end">Close event</button>':''}</div></div>`;
+ m.querySelector('#rep').onchange=e=>{repEid=e.target.value;render()};
+ bindCheques(m,list,ev.id);
+ m.querySelectorAll('[data-count]').forEach(inp=>inp.onchange=()=>{const c={...(ev.counts||{})};inp.value.trim()===''?delete c[inp.dataset.count]:c[inp.dataset.count]=toCents(inp.value);store.put('events',ev.id,{...ev,counts:c})});
+ const fn=x=>`banquet-${ev.date}-${ev.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}-${x}.csv`;
+ m.querySelector('#cpy').onclick=()=>copy(textOf(ev,list));
+ m.querySelector('#csv1').onclick=()=>download(fn('cheques'),csvCheques(ev,list));
+ m.querySelector('#csv2').onclick=()=>download(fn('lines'),csvLines(ev,list));
+ m.querySelector('#pr').onclick=()=>{try{window.print()}catch(e){}};
+ const end=m.querySelector('#end');if(end)end.onclick=()=>{
+  if(s.open.length){toast(`Close the ${s.open.length} open tab${s.open.length>1?'s':''} first`);return}
+  confirmDlg(`Close ${ev.name}?`,'Servers can no longer ring on it. The report stays here.','Close event','warn',()=>{store.put('events',ev.id,{...ev,status:'closed',closedAt:Date.now(),closedBy:me.name});toast('Event closed')})};
+}
+const q=v=>{const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s},d2=c=>((c||0)/100).toFixed(2),iso=ts=>ts?new Date(ts).toLocaleString('en-CA',{hour12:false}):'';
+function csvCheques(ev,list){
+ const r=[['event','date','room','cheque','status','guest','opened_by','opened','closed_by','closed','tender','subtotal','hst','total','tip','cash_received','change','void_by','void_reason','items']];
+ [...list].sort((a,b)=>a.openedAt-b.openedAt).forEach(c=>{const t=c.status==='open'?calc(linesOf(c)):c;r.push([ev.name,ev.date,ev.room,lbl(c),c.status,c.guest||'',c.serverName,iso(c.openedAt),c.closedByName||'',iso(c.closedAt),c.tender||'',d2(t.sub),d2(t.tax),d2(t.total),d2(c.tip),c.tender==='Cash'?d2(c.tendered):'',c.tender==='Cash'?d2(c.change):'',c.voidBy||'',c.voidReason||'',linesOf(c).map(l=>l.qty+'x '+l.name).join('; ')])});
+ return r.map(x=>x.map(q).join(',')).join('\n');
+}
+function csvLines(ev,list){
+ const r=[['event','date','cheque','status','closed_by','tender','item','qty','unit_price','line_total']];
+ [...list].sort((a,b)=>a.openedAt-b.openedAt).forEach(c=>linesOf(c).forEach(l=>r.push([ev.name,ev.date,lbl(c),c.status,c.closedByName||c.serverName,c.tender||'',l.name,l.qty,d2(l.price),d2(l.price*l.qty)])));
+ return r.map(x=>x.map(q).join(',')).join('\n');
+}
+function textOf(ev,list){
+ const s=summary(list),cfg=S(),L=[`${ev.name} — ${ev.room} — ${ev.date}`,'',`Gross sales   ${money(s.total)}`,`Net of HST    ${money(s.sub)}`,`HST ${cfg.taxRate}%      ${money(s.tax)}`,`Card tips     ${money(s.tips)}`,`Cheques       ${s.closed.length} closed, ${s.voids.length} void, ${s.open.length} open`,''];
+ TENDERS.forEach(t=>s.by[t].n&&L.push(`${(t==='Host'?'Host bar':t).padEnd(11)} ${String(s.by[t].n).padStart(3)}  ${money(s.by[t].amt)}${s.by[t].tip?'  tips '+money(s.by[t].tip):''}`));
+ if(s.by.Host.n||ev.hostCap)L.push('',`Host bar: ${money(s.hostSub)} + HST ${money(s.hostTax)}${ev.hostCap?' (cap '+money(ev.hostCap)+')':''} — to master bill`);
+ L.push('','Server checkout:');s.srv.forEach(v=>{const ct=(ev.counts||{})[v.id];L.push(`  ${v.name}: ${v.n} chq, sales ${money(v.total)}, cash due ${money(v.cash)}${ct!=null?`, handed in ${money(ct)} (${ct-v.cash>=0?'+':''}${money(ct-v.cash)})`:''}, tips ${money(v.tips)}`)});
+ if(s.voids.length){L.push('','Voids:');s.voids.forEach(c=>L.push(`  ${lbl(c)} ${money(c.total)} ${c.tender||''} — ${c.voidBy}: ${c.voidReason}`))}
+ L.push('','Items:');Object.entries(s.items).sort((a,b)=>b[1].amt-a[1].amt).forEach(([k,v])=>L.push(`  ${v.qty} × ${k}  ${money(v.amt)}`));
+ return L.join('\n');
+}
+
+// ----- setup (manager) -----
+function vSetup(m){
+ const cfg=S(),o=openEvents(),past=events.filter(e=>e.status==='closed').sort((a,b)=>b.closedAt-a.closedAt).slice(0,8);
+ const sv=[...servers].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
+ m.innerHTML=`<div class="card"><h2>Open a bar</h2><div class="grid2">
+  <label>Event name<input id="n_name" placeholder="Smith wedding reception"></label><label>BEO #<input id="n_beo" placeholder="3216"></label>
+  <label>Date<input id="n_date" type="date" value="${today()}"></label><label>Room<select id="n_room">${ROOMS.map(r=>`<option>${r}</option>`).join('')}</select></label>
+  <label>Host bar cap before HST (0 = cash bar only)<input id="n_hc" inputmode="decimal" value="0.00"></label></div>
+  <div class="row" style="margin-top:12px"><button class="btn go" id="start">Open bar</button></div>
+  ${o.length?`<h3>Open now</h3><table><tbody>${o.map(e=>`<tr><td>${esc(e.name)} · ${esc(e.room)} · ${esc(e.date)}${e.hostCap?' · host cap '+money(e.hostCap):''}</td><td class="r"><button class="btn lite" data-cap="${esc(e.id)}">Edit cap</button></td></tr>`).join('')}</tbody></table><p class="note">Close events from Reports once all tabs are closed.</p>`:''}
+  ${past.length?`<h3>Recently closed</h3><p class="note">${past.map(e=>esc(e.name)+' ('+esc(e.date)+')').join(' · ')}</p>`:''}</div>
+ <div class="card"><h2>Servers</h2><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
+  ${sv.map(s=>`<tr><td>${esc(s.name)} <span class="pill">${esc(codeOf(s))}</span></td><td>${s.role==='manager'?'Manager':'Server'}</td><td>${s.active?'Active':'Off'}</td><td class="r"><span class="row" style="justify-content:flex-end"><button class="btn lite" data-pin="${esc(s.id)}">New PIN</button>${s.id!==me.id?`<button class="btn lite" data-act="${esc(s.id)}">${s.active?'Turn off':'Turn on'}</button>`:''}</span></td></tr>`).join('')}
+ </tbody></table></div><h3>Add a server</h3><div class="grid2"><label>Name<input id="s_name"></label><label>4-digit PIN<input id="s_pin" inputmode="numeric" maxlength="4"></label><label>Role<select id="s_role"><option value="server">Server</option><option value="manager">Manager</option></select></label></div>
+ <div class="row" style="margin-top:10px"><button class="btn" id="addS">Add server</button></div></div>
+ <div class="card"><h2>Tax</h2><div class="grid2"><label>HST rate %<input id="tx" inputmode="decimal" value="${cfg.taxRate}"></label>
+  <label>Menu prices<select id="incl"><option value="0" ${cfg.taxIncl?'':'selected'}>Before HST (added at total)</option><option value="1" ${cfg.taxIncl?'selected':''}>Include HST</option></select></label>
+  </div></div>
+ <div class="card"><h2>Menu</h2><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Category</th><th>Price</th><th></th></tr></thead><tbody>
+  ${cfg.items.map(i=>`<tr><td><input data-f="name" data-id="${esc(i.id)}" value="${esc(i.name)}" aria-label="Item name"></td><td><input data-f="cat" data-id="${esc(i.id)}" value="${esc(i.cat)}" aria-label="Category"></td><td style="max-width:120px"><input data-f="price" data-id="${esc(i.id)}" inputmode="decimal" value="${(i.price/100).toFixed(2)}" aria-label="Price"></td><td class="r"><button class="btn lite" data-del="${esc(i.id)}">Remove</button></td></tr>`).join('')}
+ </tbody></table></div><div class="row" style="margin-top:10px"><button class="btn lite" id="addItem">Add item</button></div><p class="note">Menu changes reach every device right away. Closed cheques keep the prices they were rung at.</p></div>
+ ${store.mode==='firebase'?'<div class="card"><h2>This device</h2><p class="note">Signed in as '+esc(authUser?.email)+'</p><button class="btn lite" id="so">Sign this device out</button></div>':''}`;
+ const put=p=>store.put('settings','x',{...S(),...p});
+ m.querySelector('#start').onclick=()=>{const name=m.querySelector('#n_name').value.trim();if(!name){m.querySelector('#n_name').focus();toast('Give the event a name');return}
+  const e={id:uid(),name,beo:m.querySelector('#n_beo').value.trim(),date:m.querySelector('#n_date').value||today(),room:m.querySelector('#n_room').value,hostCap:Math.max(0,toCents(m.querySelector('#n_hc').value)),status:'open',createdAt:Date.now(),openedBy:me.name,counts:{}};
+  store.put('events',e.id,e);eventId=e.id;lsSet('bqtpos2.event',e.id);tk=newTicket();view='bar';toast('Bar open: '+name)};
+ m.querySelectorAll('[data-cap]').forEach(b=>b.onclick=()=>{const e=events.find(x=>x.id===b.dataset.cap);openDlg(`<h3>Host cap · ${esc(e.name)}</h3><label>Cap before HST (0 = none)<input id="cp" inputmode="decimal" value="${((e.hostCap||0)/100).toFixed(2)}"></label><div class="row" style="margin-top:12px"><button class="btn go" id="ok">Save</button><button class="btn lite" id="no">Cancel</button></div>`,d=>{d.querySelector('#ok').onclick=()=>{store.put('events',e.id,{...e,hostCap:Math.max(0,toCents(d.querySelector('#cp').value))});closeDlg()};d.querySelector('#no').onclick=closeDlg})});
+ m.querySelector('#addS').onclick=async()=>{const name=m.querySelector('#s_name').value.trim(),pin=m.querySelector('#s_pin').value.trim();
+  if(!name||!/^\d{4}$/.test(pin)){toast('Name and a 4-digit PIN');return}
+  const id=uid(),salt=uid();const code=uniqueCode(name);await store.put('servers',id,{id,name,code,role:m.querySelector('#s_role').value,active:true,salt,pinHash:await hash(pin,salt),createdAt:Date.now()});toast(`${name} added — cheques numbered ${code}-1, ${code}-2…`)};
+ m.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const s=servers.find(x=>x.id===b.dataset.pin);openDlg(`<h3>New PIN · ${esc(s.name)}</h3><label>4-digit PIN<input id="np" inputmode="numeric" maxlength="4"></label><div class="row" style="margin-top:12px"><button class="btn go" id="ok">Save</button><button class="btn lite" id="no">Cancel</button></div>`,d=>{
+  d.querySelector('#ok').onclick=async()=>{const p=d.querySelector('#np').value.trim();if(!/^\d{4}$/.test(p))return;const salt=uid();await store.put('servers',s.id,{...s,salt,pinHash:await hash(p,salt)});closeDlg();toast('PIN changed')};d.querySelector('#no').onclick=closeDlg})});
+ m.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{const s=servers.find(x=>x.id===b.dataset.act);store.put('servers',s.id,{...s,active:!s.active})});
+ m.querySelector('#tx').onchange=e=>{const v=parseFloat(e.target.value);if(v>=0&&v<50)put({taxRate:v})};
+ m.querySelector('#incl').onchange=e=>put({taxIncl:e.target.value==='1'});
+ m.querySelectorAll('[data-f]').forEach(inp=>inp.onchange=()=>{const items=S().items.map(i=>({...i}));const it=items.find(i=>i.id===inp.dataset.id),f=inp.dataset.f;it[f]=f==='price'?Math.max(0,toCents(inp.value)):(inp.value.trim()||it[f]);put({items})});
+ m.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>put({items:S().items.filter(i=>i.id!==b.dataset.del)}));
+ m.querySelector('#addItem').onclick=()=>{const it=S().items;put({items:[...it,{id:uid(),name:'New item',cat:it.at(-1)?.cat||'Beer',price:0}]})};
+ const so=m.querySelector('#so');if(so)so.onclick=()=>confirmDlg('Sign this device out?','You need the bar account password to sign it back in.','Sign out','warn',()=>{me=null;store.signOut()});
+}
+
+// re-render safely after input change/blur
+let rT=null;const schedule=()=>{clearTimeout(rT);rT=setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&$('#main').contains(a)){schedule();return}render()},30)};
+
+// ================= boot =================
+(async()=>{
+ store=await makeStore();
+ if(store.mode==='demo')$('#demo').hidden=false;
+ let subs=[];
+ store.onAuth(u=>{authUser=u;subs.forEach(f=>f());subs=[];if(chEid){unsubCh&&unsubCh();chEid=null}
+  if(u){subs=[store.sub('settings',x=>{settings=x;schedule()}),store.sub('servers',x=>{servers=x;if(me)me=x.find(s=>s.id===me.id&&s.active)||null;schedule()}),store.sub('events',x=>{events=x;schedule()})]}
+  else{servers=null;me=null}
+  render()});
+ window.__pos={summary,calc,linesOf,get cheques(){return cheques},get tk(){return tk}};
+})();
+</script>
+</body>
+</html>
